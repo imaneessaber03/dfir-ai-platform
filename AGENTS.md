@@ -10,6 +10,17 @@
 Projet académique strictement défensif. Phase disque uniquement jusqu'à validation. Entrées synthétiques ou explicitement autorisées ; ne jamais partager de secrets, jetons, mots de passe, données personnelles ou images réelles dans Git. Ne pas exposer Docker, son socket ou son API au réseau ; ne pas activer arbitrairement des privilèges supplémentaires. Ne pas exécuter les fichiers importés.
 L'utilisateur utilise Windows PowerShell, Docker Desktop et conteneurs Linux, RAM déclarée 16 Go. Adapter les instructions Windows ; réserver les commandes shell Linux au conteneur ou à un environnement Linux effectivement observé.
 
+## Autorisations explicites de gestion Docker (22 décembre 2026)
+L'utilisateur autorise, dans le seul périmètre du projet dfir-ai-platform :
+- Créer et modifier les Dockerfiles et fichiers Docker Compose nécessaires.
+- Construire les images du projet, créer et démarrer ses conteneurs, configurer les réseaux et volumes nécessaires.
+- Exécuter les commandes PowerShell et Docker appropriées, consulter les logs, corriger les erreurs et vérifier les services.
+- Exécuter directement ces opérations lorsque les outils et permissions de la session le permettent, sans redemander à l'utilisateur de copier des commandes déjà autorisées.
+
+L'utilisateur déclare Docker Desktop opérationnel sous Windows, Engine 29.8.1 et Docker Compose v5.5.1. Vérifier la connexion réelle avant toute opération. Si Docker n'est pas disponible, utiliser uniquement un mécanisme d'autorisation ou une connexion locale pris en charge par l'environnement ; ne pas contourner les restrictions, exposer le daemon ou supposer un accès. Signaler précisément le blocage si aucun mécanisme n'est disponible.
+
+**Confirmation explicite obligatoire avant toute suppression de données, de volumes existants, de conteneurs contenant des données, nettoyage destructif, réinitialisation ou autre opération destructive.** Ne pas toucher aux autres projets, conteneurs, réseaux ou volumes de l'utilisateur. Ces autorisations ne remplacent pas les restrictions effectives de la plateforme ni les confirmations requises pour les modifications majeures ou sensibles.
+
 ## Méthode
 - Étapes petites et testables : objectif, prérequis, commandes, résultat attendu, vérification et correction.
 - Préserver les choix techniques, architecture modulaire et le périmètre académique. Demander confirmation pour une modification majeure, destructive, sensible ou un changement de périmètre.
