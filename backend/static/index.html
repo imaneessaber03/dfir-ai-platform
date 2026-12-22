@@ -1,15 +1,269 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DFIR Intelligence Hub</title>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFIR Intelligence Hub</title>
 <style>
-:root{color-scheme:dark;font:15px system-ui,sans-serif;background:#0b1422;color:#e1e8ef}*{box-sizing:border-box}body{margin:0}header{padding:22px 5%;border-bottom:1px solid #243248;font-size:19px;font-weight:700}header span{color:#6ee7c7}main{max-width:1100px;margin:auto;padding:36px 20px}h1{font-size:32px;letter-spacing:-1px;margin:0 0 8px}p{line-height:1.6;color:#a5b4c5}nav{display:flex;gap:12px;flex-wrap:wrap;margin:24px 0}nav span{border:1px solid #344257;padding:9px 15px;border-radius:8px;color:#9baabd}nav .selected{background:#174940;color:#c2ffed;border-color:#297465}.panel{border:1px solid #27364b;background:#121e30;border-radius:14px;padding:24px;margin:18px 0}label{display:block;font-weight:600;margin-bottom:12px}input{max-width:100%;padding:10px;background:#0c1726;border:1px solid #33465e;border-radius:8px}button{display:block;margin-top:18px;border:0;padding:12px 18px;border-radius:8px;background:#68dfc0;color:#062a22;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#d6e4eb;background:#0b1422;padding:16px;border-radius:8px;max-height:420px;overflow:auto}small{color:#a5b4c5}.pill{display:inline-block;padding:6px 10px;border-radius:20px;background:#213b48;color:#8eeed9}output{display:block;margin-top:15px;white-space:pre-wrap}
-</style></head><body><header><span>DFIR</span> Intelligence Hub</header><main>
-<h1>Disk Investigation</h1><p>Upload an authorized test image and verify its integrity during analysis.</p>
-<nav><span class="selected">Disk Forensics</span><span>Memory · planned</span><span>Network · planned</span></nav>
-<section class="panel"><span class="pill" id="health">Checking services…</span><p id="tools"></p><small>AI analysis is not yet available.</small></section>
-<section class="panel"><h2>New Evidence</h2><form id="upload"><label for="file">Disk image — RAW, IMG or DD (64 MiB max.)</label><input id="file" type="file" accept=".raw,.img,.dd" required><button id="submit">Upload and Analyze</button></form><output id="status" aria-live="polite"></output></section>
-<section class="panel" id="result" hidden><h2>Investigation Results</h2><div id="summary"></div><pre id="raw"></pre></section></main>
+:root{color-scheme:dark;--bg:#090f19;--card:#111c2b;--edge:#253448;--muted:#a0b0c5;--mint:#54e0c0;--blue:#89b9ff}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.55 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:#edf4ff}
+header,.row,nav,.brand,.stats,.metric,.actions{display:flex;align-items:center;gap:14px}
+header,.row{justify-content:space-between;flex-wrap:wrap}
+header{background:#0e1724;padding:17px 4vw;border-bottom:1px solid var(--edge)}
+.brand{font-size:18px;letter-spacing:-.4px}.brand svg{width:36px;color:var(--mint)}
+.brand span{color:var(--muted);font-weight:400}
+main{max-width:1490px;margin:auto;padding:30px 4vw}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1px}h2{font-size:23px;letter-spacing:-.5px}h3{font-size:16px}
+p,small{color:var(--muted)}small,output{display:block}
+.eyebrow,.metric small{font-size:11px;font-weight:650;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+.eyebrow{color:var(--mint)}
+button,a,input,select,textarea{font:inherit;border-radius:9px;padding:10px 15px;border:1px solid var(--edge);color:inherit;background:#19283b}
+button,a{cursor:pointer;text-decoration:none;font-weight:600}
+button:hover,a:hover{background:#243952;border-color:#56708a}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--mint)}
+.primary,#review button{background:var(--mint);color:#05251e;border:none}
+.primary:hover,#review button:hover{background:#88f5dc}
+#health,.badge{font:12px Consolas,monospace;color:var(--mint);background:#10302e;border:1px solid #1f5048;border-radius:20px;padding:7px 12px}
+.stats{margin:24px 0;display:grid;grid-template-columns:repeat(3,1fr)}
+.metric,section,dialog{border:1px solid var(--edge);background:var(--card);border-radius:15px}
+.metric{padding:18px 22px;gap:17px}.metric b{font-size:27px;line-height:1.25}
+.metric svg{width:44px;height:44px;padding:10px;border-radius:12px;color:var(--blue);background:#1c3250}
+.metric:nth-child(2) svg{background:#282849;color:#b5aaff}
+.metric:nth-child(3) svg{background:#133b39;color:var(--mint)}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.grid{display:grid;grid-template-columns:clamp(245px,24vw,315px) minmax(0,1fr);gap:20px;align-items:start}
+section,dialog{padding:23px;min-width:0}
+input,textarea,select{width:100%;margin:14px 0;background:#0a1320}
+#list{max-height:510px;overflow:auto}
+#list button{display:block;width:100%;text-align:left;margin:6px 0;background:transparent;border-color:transparent;overflow-wrap:anywhere}
+#list button:before{content:"◇";margin-right:8px;color:var(--mint)}
+#list button:hover{background:#192638}
+#list button[aria-current=true]{background:#123733;border-color:#287769}
+#list small{margin-top:5px;font-weight:400}
+#tools{font-size:12px;margin-top:24px;border-top:1px solid var(--edge);padding-top:15px;line-height:2}
+#identity,#hash,pre,#review article,h2{white-space:pre-wrap;overflow-wrap:anywhere}
+#identity,#hash,pre{font:13px/1.65 Consolas,monospace}
+#identity{margin:8px 0 14px}
+#hash{margin-top:8px;color:#bfcee0}
+.digest{border:1px solid #244345;background:linear-gradient(102deg,#112e31,#101e2d);padding:15px;border-radius:10px}
+#copy{font-size:12px;padding:5px 10px}
+nav{gap:23px;border-bottom:1px solid var(--edge);margin:18px 0 22px;overflow:auto}
+nav button{white-space:nowrap;padding:12px 0;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--muted)}
+nav button[aria-pressed=true]{color:var(--mint);border-bottom-color:currentColor}
+#checks .row{border-bottom:1px solid var(--edge);padding:13px 0}
+#checks strong{font:13px Consolas,monospace}
+#message{margin-top:16px;max-width:76ch}
+.ok{color:var(--mint)}.warn,#notice,#status{color:#f8c37b}
+#events{margin:22px 6px;border-left:2px solid #34546a;padding-left:22px}
+#events div{position:relative;margin-bottom:20px}
+#events div:before{content:"";position:absolute;left:-28px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px #143e41}
+summary{cursor:pointer;color:var(--blue);padding:9px 0}
+pre{max-height:440px;overflow:auto;padding:16px;background:#080f18;border-radius:9px}
+#review article{border-top:1px solid var(--edge);margin-top:16px;padding-top:15px}
+#review p,#review h3{margin:12px 0}#review article strong{color:#c4b7ff}
+dialog{width:min(450px,94vw);color:inherit}dialog::backdrop{background:#040912bf;backdrop-filter:blur(4px)}
+#upload{margin-top:18px}#file{border:1px dashed #54718b;padding:24px 10px}#submit{width:100%;margin-top:16px}
+#status{margin-top:10px}
+@media(min-width:761px) and (max-width:980px){main{padding:20px 3vw}.grid{grid-template-columns:225px minmax(0,1fr);gap:14px}section,.metric{padding:14px}.metric{gap:10px}.metric svg{width:34px;height:34px;padding:6px}.metric small{letter-spacing:.5px}.metric b{font-size:23px}#list button{padding:10px}nav{gap:17px}#identity,#hash{font-size:12px}}@media(max-width:760px){.grid{grid-template-columns:1fr}#list{max-height:145px}.metric{padding:13px}.metric svg{display:none}#tools{margin-top:12px;padding-top:8px}main{padding:20px 3vw}section{padding:16px}}
+@media(max-width:560px){.stats{gap:6px;margin:15px 0}.metric{padding:10px}.metric small{letter-spacing:0;font-size:10px}.metric b{font-size:22px}nav{gap:14px}.brand{font-size:16px}#health{font-size:10px}#identity,#hash{font-size:12px}.actions{flex-wrap:wrap}}
+</style></head><body>
+<header><div class="brand"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 29 7V16Q28 25 16 32Q4 25 3 16V7Z"/><circle cx="15" cy="15" r="6"/><path d="m19 19 5 5M15 12v6m-3-3h6"/></svg><b>DFIR <span>Intelligence Hub</span></b></div><span id="health">Checking API…</span></header>
+<main>
+<div class="row"><div><div class="eyebrow">Forensics workspace</div><h1>Disk Investigation</h1></div>
+<button class="primary" id="newCase">＋ New investigation</button></div>
+<div class="stats">
+<div class="metric"><svg viewBox="0 0 24 24"><path d="M2 6V4h8l2 3h10v13H2V6Zm0 4h20"/></svg><div><small>Investigations</small><b id="total">–</b></div></div>
+<div class="metric"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><div><small>Completed</small><b id="done">–</b></div></div>
+<div class="metric"><svg viewBox="0 0 24 24"><path d="M12 2 21 6v5q0 7-9 11Q3 18 3 11V6ZM8 12l3 3 5-6"/></svg><div><small>Verified digests</small><b id="matched">–</b></div></div>
+</div>
+<div class="grid">
+<section><h3>Investigation history</h3><input type="search" id="query" aria-label="Search reports" placeholder="Search by name or ID">
+<small id="notice"></small><div id="list"></div><p id="tools"></p></section>
+<section id="empty">Select an investigation or start a new one to inspect a disk image.</section>
+<section id="result" hidden>
+<div class="row"><div><span class="eyebrow">Evidence record</span><h2 id="name"></h2></div><a id="pdf">↓ Download PDF</a></div>
+<p id="identity"></p>
+<div class="digest"><div class="row"><strong id="integrity"></strong><button id="copy">Copy hash</button></div><p id="hash"></p></div>
+<nav aria-label="Report views">
+<button data-view="overview" aria-pressed="true">Overview</button>
+<button data-view="timeline" aria-pressed="false">Timeline</button>
+<button data-view="assistant" aria-pressed="false">AI review</button>
+<button data-view="original" aria-pressed="false">JSON</button></nav>
+<div id="overview"><h3 id="inspection"></h3><div id="checks"></div><p id="message"></p></div>
+<div id="timeline" hidden><h3>Filesystem timeline · UTC</h3><small>Metadata timestamps alone do not establish user activity.</small><div id="events"></div></div>
+<div id="assistant" hidden><button id="generate" class="primary">Generate local summary</button>
+<div id="review" hidden><h3>Analyst review</h3><small>Check the recorded inputs before saving. Decisions cannot be edited here.</small><output id="draft"></output><div id="drafts"></div></div></div>
+<div id="original" hidden><div class="row"><h3>Original JSON report</h3><a id="json">↓ Download JSON</a></div><pre id="raw"></pre></div>
+</section></div></main>
+<dialog id="modal" aria-labelledby="dialogTitle"><div class="row"><h2 id="dialogTitle">New investigation</h2><button id="close" aria-label="Close">×</button></div>
+<form id="upload"><label for="file">Select an authorized disk image</label>
+<input id="file" type="file" accept=".raw,.img,.dd" required><small>RAW, IMG or DD · Up to 64 MiB · Local analysis</small>
+<button id="submit" class="primary">Upload and Analyze</button></form><output id="status"></output></dialog>
 <script>
 const $=id=>document.getElementById(id);
-fetch('/api/health').then(r=>r.json()).then(d=>{$('health').textContent='API online · '+d.version;$('tools').textContent=Object.entries(d.tools).map(([k,v])=>k+': '+(v?'available':'unavailable')).join(' | ')}).catch(()=>{$('health').textContent='API unavailable'});
-$('upload').addEventListener('submit',async e=>{e.preventDefault();$('submit').disabled=true;$('status').textContent='Analysis in progress…';$('result').hidden=true;try{const data=new FormData();data.append('file',$('file').files[0]);const response=await fetch('/api/disk/analyze',{method:'POST',body:data});const value=await response.json();if(!response.ok)throw Error(value.detail||'Error');$('status').textContent='Result saved.';$('summary').textContent='SHA-256 : '+value.evidence.sha256+'\nIntegrity verified: '+(value.integrity_verified?'yes':'no');$('raw').textContent=JSON.stringify(value,null,2);$('result').hidden=false}catch(err){$('status').textContent=err.message}finally{$('submit').disabled=false}});
+let rows=[],selected='',sequence=0;
+$('newCase').onclick=()=>$('modal').showModal();
+$('close').onclick=()=>$('modal').close();
+const views=document.querySelectorAll('nav button');
+function switchView(view){
+ for(const button of views){
+  const active=button.dataset.view===view;
+  button.setAttribute('aria-pressed',String(active));
+  $(button.dataset.view).hidden=!active;
+ }
+}
+for(const button of views) button.onclick=()=>switchView(button.dataset.view);
+$('copy').onclick=async()=>{
+ try{
+  await navigator.clipboard.writeText($('hash').textContent);
+  $('copy').textContent='Copied';
+ }catch{
+  const range=document.createRange();
+  range.selectNodeContents($('hash'));
+  getSelection().removeAllRanges();getSelection().addRange(range);
+  $('copy').textContent='Press Ctrl+C';
+ }
+ setTimeout(()=>{$('copy').textContent='Copy hash'},2000);
+};
+async function request(url,options){
+ const res=await fetch(url,options);
+ const data=await res.json();
+ if(!res.ok) throw Error(data.detail||'Request failed');
+ return data;
+}
+request('/api/health').then(d=>{
+ $('health').textContent='● API online · '+d.version;
+ $('tools').textContent=Object.entries(d.tools).map(([k,v])=>k+': '+(v?'available':'unavailable')).join('   ·   ');
+}).catch(()=>{$('health').textContent='API unavailable'});
+function list(){
+ const term=$('query').value.trim().toLowerCase();
+ $('list').replaceChildren();
+ for(const r of rows.filter(r=>(r.name+' '+r.id).toLowerCase().includes(term))){
+  const b=document.createElement('button'),sub=document.createElement('small');
+  b.textContent=r.name;
+  sub.textContent=r.created_at.slice(0,16).replace('T',' ')+' UTC · '+r.id.slice(0,8);
+  b.append(sub);b.setAttribute('aria-current',r.id===selected);
+  b.onclick=()=>openReport(r.id);$('list').append(b);
+ }
+ if(!$('list').children.length) $('list').textContent=rows.length?'No matching reports.':'No reports yet.';
+}
+$('query').oninput=list;
+async function refresh(){
+ const data=await request('/api/reports');
+ rows=data.items;
+ $('notice').textContent=data.skipped?data.skipped+' unreadable reports skipped.':'';
+ $('total').textContent=rows.length;
+ $('done').textContent=rows.filter(r=>r.status==='completed').length;
+ $('matched').textContent=rows.filter(r=>r.verified).length;
+ list();
+}
+async function openReport(id){
+ const seq=++sequence;
+ try{
+  const r=await request('/api/reports/'+id);
+  if(seq===sequence) show(r);
+ }catch(e){$('notice').textContent=e.message}
+}
+function show(r){
+ selected=r.evidence.id;
+ $('empty').hidden=true;$('result').hidden=false;
+ $('name').textContent=r.evidence.name;
+ $('identity').textContent=r.created_at.slice(0,19).replace('T',' ')+' UTC · '+r.evidence.size.toLocaleString('en-US')+' bytes\n'+selected;
+ $('pdf').href='/api/reports/'+selected+'/pdf';
+ $('integrity').textContent=r.integrity_verified?'SHA-256 verified after inspection':'Integrity check failed';
+ $('integrity').className=r.integrity_verified?'ok':'warn';
+ $('hash').textContent=r.evidence.sha256;
+ $('inspection').textContent='Inspection · '+r.analysis.status;
+ $('message').textContent=r.analysis.message;
+ $('checks').replaceChildren();
+ for(const o of r.analysis.observations){
+  const line=document.createElement('div'),value=document.createElement('strong');
+  line.className='row';
+  const labels={mmls:'Partition table',fsstat:'Filesystem metadata',fls:'File listing'};
+  line.textContent=(labels[o.tool]||'Tool')+' · '+o.tool;
+  value.textContent=(o.returncode===0?'Succeeded':'Review required')+' · '+(o.returncode===null?'No exit code':'Exit '+o.returncode);
+  value.className=o.returncode===0?'ok':'warn';line.append(value);$('checks').append(line);
+ }
+ switchView('overview');
+ $('json').href='/api/reports/'+selected;
+ $('json').download='dfir-'+selected+'.json';
+ $('raw').textContent=JSON.stringify(r,null,2);
+ prepareSummary(r);list();
+}
+$('upload').onsubmit=async e=>{
+ e.preventDefault();$('submit').disabled=true;$('status').textContent='Analyzing…';
+ try{
+  const data=new FormData();data.append('file',$('file').files[0]);
+  const r=await request('/api/disk/analyze',{method:'POST',body:data});
+  sequence++;$('query').value='';show(r);$('status').textContent='';
+  $('upload').reset();$('modal').close();await refresh();
+ }catch(err){$('status').textContent=err.message}finally{$('submit').disabled=false}
+};
+refresh().then(()=>{if(rows.length&&!selected)openReport(rows[0].id)}).catch(e=>{$('notice').textContent=e.message});
+function node(tag,text){
+ const el=document.createElement(tag);el.textContent=text;return el;
+}
+function prepareSummary(report){
+ const base='/api/reports/'+report.evidence.id;
+ const button=$('generate');
+ let revision=0;
+ const active=()=>button.onclick===generate;
+ $('events').textContent='Loading timestamps…';
+ $('drafts').replaceChildren();$('draft').textContent='';$('review').hidden=true;
+ button.disabled=!report.integrity_verified||!['completed','partial'].includes(report.analysis.status);
+ function displayDraft(d){
+  const card=node('article','');
+  card.append(node('strong',d.decision?d.decision.replace('_',' ').toUpperCase():'Pending review'),
+   node('small',d.model+' · '+d.generated_at.slice(0,19).replace('T',' ')+' UTC · '+d.draft_id.slice(0,8)),
+   node('p',d.draft));
+  const details=node('details','');
+  details.append(node('summary','Compare with recorded inputs'),node('pre',JSON.stringify(d.facts,null,2)));
+  card.append(details);
+  if(d.decision){
+   card.append(node('small','Reviewed '+d.reviewed_at.slice(0,19).replace('T',' ')+' UTC'),node('p',d.note));
+  }else{
+   const form=node('form',''),choice=node('select',''),note=node('textarea','');
+   choice.required=true;choice.setAttribute('aria-label','Review decision');
+   for(const [text,val] of [['Select a decision',''],['Accept','accepted'],['Request revision','needs_revision'],['Reject','rejected']]) choice.add(new Option(text,val));
+   note.required=true;note.maxLength=1500;note.placeholder='Explain your decision and cite the relevant observations.';
+   note.setAttribute('aria-label','Review notes');
+   const save=node('button','Save decision'),msg=node('output','');
+   form.append(choice,note,save,msg);card.append(form);
+   form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!note.value.trim()){msg.textContent='Enter a review note.';return}
+    save.disabled=true;
+    try{
+     await request(base+'/reviews/'+d.draft_id,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision:choice.value,note:note.value})});
+     if(active()) await loadContext();
+    }catch(err){save.disabled=false;msg.textContent=err.message}
+   };
+  }
+  return card;
+ }
+ async function loadContext(){
+  const version=++revision;
+  const data=await request(base+'/context');
+  if(!active()||version!==revision)return;
+  $('events').replaceChildren();
+  if(!data.events.length)$('events').textContent='No supported UTC timestamps recorded.';
+  for(const event of data.events){
+   const item=node('div',''),source=node('details','');
+   source.append(node('summary','fsstat · line '+event.line),node('small',event.source),node('pre',event.raw));
+   item.append(node('strong',event.label),node('small',event.timestamp.slice(0,19).replace('T',' ')+' UTC'),source);
+   $('events').append(item);
+  }
+  $('drafts').replaceChildren(...data.drafts.map(displayDraft));
+  $('review').hidden=!data.drafts.length&&!$('draft').textContent;
+ }
+ async function generate(){
+  button.disabled=true;$('review').hidden=false;$('draft').textContent='Generating locally…';
+  try{
+   await request(base+'/summary',{method:'POST'});
+   if(active()){$('draft').textContent='';await loadContext()}
+  }catch(err){if(active())$('draft').textContent=err.message}
+  finally{if(active())button.disabled=false}
+ }
+ button.onclick=generate;
+ loadContext().catch(err=>{if(active())$('events').textContent=err.message});
+}
 </script></body></html>

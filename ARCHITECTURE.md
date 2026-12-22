@@ -2,7 +2,7 @@
 
 ## Current Architecture
 
-DFIR Intelligence Hub uses a modular Python monolith. FastAPI serves the HTML, CSS and JavaScript interface and exposes the investigation API. Docker Compose defines a single application service; no AI inference service is currently integrated.
+DFIR Intelligence Hub uses a modular Python monolith. FastAPI serves the HTML, CSS and JavaScript interface and exposes the investigation API. Compose runs the application and an optional Ollama service on the internal Docker network.
 
 ```mermaid
 flowchart TD
@@ -17,6 +17,8 @@ flowchart TD
     C --> V[("Persistent evidence volume")]
     R --> V
     R --> U
+    V --> H["Report history and PDF summary"]
+    A --> O["Ollama: optional status summary"]
 ```
 
 | Component | Location | Responsibility |
@@ -43,7 +45,7 @@ Each observation records `tool`, `returncode` and `output`. Current analysis sta
 
 ## Target Architecture
 
-The modular design accommodates additional evidence types and a local inference service. Only the disk analyzer and evidence-management foundation are implemented.
+The modular design accommodates additional evidence types and a local inference service. Disk inspection and on-demand summaries are available.
 
 ```mermaid
 flowchart TD
@@ -61,8 +63,8 @@ flowchart TD
     R -.-> U
 ```
 
-Dashed connections indicate architectural capabilities that are not implemented. The AI agent is designed to use predefined functions and structured evidence, distinguish observations from hypotheses, reject unknown evidence references and support analyst review. Model selection will depend on measured local resource requirements. SQLite, timeline visualization and PDF reporting are design options rather than implemented components.
+Dashed connections indicate architectural capabilities that are not implemented. The AI agent is designed to use predefined functions and structured evidence, distinguish observations from hypotheses, reject unknown evidence references and support analyst review. Model selection will depend on measured local resource requirements. The timeline reads explicit UTC fields from successful fsstat output. SQLite stores generated drafts and review decisions separately from JSON evidence records.
 
 ## Security and Validation Limits
 
-The application is unauthenticated and intended solely for local laboratory use. The configured container uses a non-root account and reduced privileges. No public Docker endpoint or confidential evidence is required. The current upload limit applies during evidence storage, not before multipart parsing. Multi-partition offset selection is not implemented; partitioned disk images are not fully analyzed at offset zero. Deployment and real TSK integration remain unverified.
+The application is unauthenticated and intended solely for local laboratory use. The configured container uses a non-root account and reduced privileges. No public Docker endpoint or confidential evidence is required. The current upload limit applies during evidence storage, not before multipart parsing. Multi-partition offset selection is not implemented; partitioned disk images are not fully analyzed at offset zero. The synthetic ext4 workflow is covered by an integration test.

@@ -4,9 +4,9 @@
 
 DFIR Intelligence Hub is an academic project focused on AI-assisted Digital Forensics and Incident Response (DFIR). It addresses the time and effort required to examine digital evidence, interpret forensic artifacts, and produce traceable investigation findings.
 
-The platform provides a modular foundation for digital evidence intake, integrity verification, and disk forensic analysis. Its intended AI agent will assist security analysts by interpreting structured observations, correlating evidence, and generating reviewable findings without replacing human judgment.
+The platform provides a modular foundation for digital evidence intake, integrity verification, and disk forensic analysis. Analysts can request a local AI draft based on the integrity result, inspection status and forensic tool exit codes.
 
-The current implementation focuses on disk image inspection. AI-assisted interpretation is an architectural objective and is not yet integrated.
+The model does not inspect raw files or determine whether an incident occurred. Analysts can inspect recorded UTC filesystem timestamps, check their source lines and record a decision for each AI draft. The original JSON report stays unchanged.
 
 ## Objectives
 
@@ -25,10 +25,12 @@ The current implementation focuses on disk image inspection. AI-assisted interpr
 - HTML, CSS and JavaScript
 - The Sleuth Kit
 - e2fsprogs
+- SQLite
+- ReportLab
 - Docker and Docker Compose
 - unittest and HTTPX
 - Git and GitHub
-- Ollama (planned AI integration)
+- Ollama with Qwen2.5 0.5B (optional)
 
 ## Project Structure
 
@@ -36,13 +38,16 @@ The current implementation focuses on disk image inspection. AI-assisted interpr
 dfir-ai-platform/
 ├── backend/
 │   ├── core/
-│   │   └── evidence.py
+│   │   ├── evidence.py
+│   │   ├── reporting.py
+│   │   └── timeline.py
 │   ├── modules/
 │   │   ├── disk/
 │   │   │   └── analyzer.py
 │   │   ├── memory/
 │   │   └── network/
 │   ├── agent/
+│   │   └── summary.py
 │   ├── static/
 │   │   └── index.html
 │   └── main.py
@@ -54,7 +59,11 @@ dfir-ai-platform/
 ├── tests/
 │   ├── test_api.py
 │   ├── test_disk_analyzer.py
-│   └── test_initial.py
+│   ├── test_disk_integration.py
+│   ├── test_initial.py
+│   ├── test_reports.py
+│   ├── test_summary.py
+│   └── test_timeline.py
 ├── .dockerignore
 ├── .gitignore
 ├── ARCHITECTURE.md
@@ -70,7 +79,7 @@ dfir-ai-platform/
 
 The platform uses a modular FastAPI application that serves the web interface and orchestrates digital evidence processing. Uploaded disk images receive a unique evidence identifier and a SHA-256 hash before inspection.
 
-The disk forensic module invokes The Sleuth Kit to examine disk images. The application verifies the stored evidence hash after analysis and records tool observations and integrity results in JSON. Docker Compose defines the application service and persistent evidence storage.
+The disk forensic module invokes The Sleuth Kit to examine disk images. The application verifies the stored evidence hash after analysis and records tool observations and integrity results in JSON. The dashboard lists saved investigations by date and supports searches by filename or evidence ID. Each investigation provides a one-page PDF summary and the original JSON report.
 
 ```mermaid
 flowchart TD
@@ -88,7 +97,7 @@ flowchart TD
     R --> U
 ```
 
-The architecture is designed to support additional forensic modules and a local AI agent. AI-based findings will require verifiable evidence references and analyst review. These AI capabilities are not part of the current implementation.
+The optional Ollama service receives only structured status fields. The application displays its draft separately and leaves the original report unchanged.
 
 ## Security and Data Privacy
 
@@ -100,7 +109,7 @@ The architecture is designed to support additional forensic modules and a local 
 - Configure Docker to run as a non-root user with reduced privileges and localhost-only port exposure.
 - Exclude credentials and confidential evidence from version control.
 
-The application does not yet provide a complete chain-of-custody system, authentication, or automated anonymization. Human validation of AI-generated findings remains a design requirement.
+The application does not yet provide a complete chain-of-custody system, authentication, or automated anonymization. Analysts must verify generated text against the recorded observations.
 
 ## Project Status
 
