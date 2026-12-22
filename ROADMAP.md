@@ -1,9 +1,9 @@
 # Feuille de route
 
-Actualisée le 22 décembre 2026. Date de remise communiquée : 25 décembre 2026. Planning cible, pas une garantie de durée.
+Actualisée le 22 décembre 2026. Date de remise : 25 décembre 2026. Planning cible, pas une garantie de durée.
 
 ## P0 — 22 décembre : validation de l'existant avant développement
-Depuis PowerShell Windows, dans le dossier local dfir-ai-platform (s'il est déjà cloné, ne pas recréer de copie) :
+Validation sous Windows PowerShell, à la racine du projet :
 ```powershell
 git status --short --branch
 git remote -v
@@ -14,7 +14,7 @@ docker compose up --build -d
 docker compose ps
 Invoke-RestMethod http://localhost:8000/api/health
 ```
-Si le working tree est modifié, examiner les changements et demander validation avant fusion ou écrasement. Si une commande échoue, s'arrêter et examiner l'erreur. Vérifier les logs avec docker compose logs --tail 100 app.
+En cas d'erreur de déploiement, consulter les journaux : docker compose logs --tail 100 app.
 Critères : app healthy, API accessible, mmls/fsstat/fls visibles dans health. Générer ensuite l'image ext4 synthétique selon datasets/README.md, comparer le SHA-256 avec Get-FileHash -Algorithm SHA256, importer dans l'interface et vérifier les preuves et les rapports. mmls peut ne pas reconnaître de table car c'est une image de système de fichiers seule. Conserver les captures authentiques avec légendes. Ne pas exécuter les données importées.
 
 ## P1 — 23 décembre : agent IA
@@ -26,4 +26,4 @@ Valider le parcours complet sur une image synthétique ; comparer l'analyse avec
 Le 25 décembre : remise. Ne pas élargir le périmètre au détriment d'une démonstration reproductible.
 
 ## Après la première version
-Memory Forensics (Volatility 3), puis Network Forensics (TShark), puis corrélation globale sur des résultats normalisés. Évaluer SQLite lors de l'ajout de la gestion d'investigations. Mettre à jour PROGRESS.md et DECISIONS.md après chaque jalon.
+Memory Forensics (Volatility 3), puis Network Forensics (TShark), puis corrélation globale sur des résultats normalisés. Évaluer SQLite lors de l'ajout de la gestion d'investigations. Documenter les résultats de validation et les évolutions des décisions techniques après chaque jalon.
