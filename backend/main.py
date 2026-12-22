@@ -1,4 +1,4 @@
-"""First working milestone: health, evidence intake and read-only inspection."""
+"""API for service health, evidence intake and read-only disk inspection."""
 import json
 import os
 import shutil

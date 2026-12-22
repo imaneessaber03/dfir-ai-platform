@@ -10,6 +10,7 @@ class APITests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory, patch.object(main, "DATA", Path(directory)):
             with TestClient(main.app) as client:
                 self.assertEqual(client.get("/").status_code, 200)
+                self.assertIn("Disk Investigation", client.get("/").text)
                 self.assertEqual(client.get("/api/health").json()["module"], "disk")
                 response = client.post("/api/disk/analyze", files={"file": ("test.img", b"synthetic fixture")})
                 self.assertEqual(response.status_code, 200)
