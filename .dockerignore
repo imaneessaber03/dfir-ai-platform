@@ -6,3 +6,14 @@ tests
 docs
 screenshots
 __pycache__
+
+# Exclude local notes, credentials and evidence from the build context.
+*.md
+.codex/
+.env
+.env.*
+*.pem
+*.key
+*.raw
+*.img
+*.dd
