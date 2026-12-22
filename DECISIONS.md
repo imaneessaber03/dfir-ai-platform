@@ -1,19 +1,19 @@
-# Décisions techniques et justifications
+# Technical Decisions
 
-État au 22 décembre 2026. Ces décisions consolident les choix accessibles ; elles ne déclarent pas les fonctionnalités futures comme réalisées.
+This document records the design rationale and distinguishes implemented capabilities from architectural targets.
 
-| ID | Décision | Justification / état |
+| ID | Decision | Rationale and implementation status |
 |---|---|---|
-| D01 | Disk d'abord, Memory puis Network | Progression pédagogique des TP de forensique numérique |
-| D02 | Monolithe modulaire FastAPI | Limiter le nombre de services, conserver les modules extensibles |
-| D03 | HTML/CSS/JS intégré plutôt que Streamlit | Décision prise à l'initialisation en raison du délai ; choix effectivement présent |
-| D04 | TSK (mmls, fsstat, fls) | Outils en ligne de commande cohérents avec les TP Autopsy/FTK Imager ; code et Dockerfile présents, exécution à confirmer |
-| D05 | SHA-256, UUID, copie mode 0400, vérification après lecture | Intégrité et traçabilité initiales des preuves ; protection complémentaire, pas de garantie d'immuabilité absolue |
-| D06 | JSON et volume Docker avant SQLite | Simplifier l'infrastructure initiale, conserver les résultats ; SQLite prévu uniquement si nécessaire |
-| D07 | Docker local, port localhost, utilisateur non-root, cap_drop | Reproductibilité et réduction des permissions, sans exposition du moteur ou données réelles |
-| D08 | Ollama, modèle local léger | Projet initialement prévu sans API payante ; modèle précis et performance à vérifier selon 16 Go ; non implémenté |
-| D09 | GitHub privé, branche main | Continuité, commits explicites, aucune donnée sensible, vérifier les modifications avant chaque publication |
-| D10 | Tests unittest et TestClient | Dépendances simples et tests reproductibles ; mocks explicitement distingués des tests TSK |
-| D11 | États completed, partial, failed, unavailable | Correction publiée le 22/12 ; image de système de fichiers lisible peut être complète sans table reconnue, analyse partitionnée reste partielle |
+| D01 | Modular disk, memory and network investigation domains | Extend the platform without redesigning the shared evidence-processing foundation. Only the disk module is implemented. |
+| D02 | Modular FastAPI monolith | Restrict deployment complexity while maintaining explicit component boundaries. |
+| D03 | Integrated HTML, CSS and JavaScript | Avoid an additional frontend runtime and keep the laboratory deployment lightweight. |
+| D04 | The Sleuth Kit (mmls, fsstat, fls) | Use established command-line disk forensic utilities; integration is present in code and container configuration, with execution pending validation. |
+| D05 | SHA-256, UUID, read-only file mode and post-analysis verification | Provide evidence integrity checks and traceability without claiming absolute immutability. |
+| D06 | JSON records and a persistent Docker volume | Keep initial persistence simple; SQLite remains an optional storage evolution. |
+| D07 | Local Docker deployment with a non-root user and reduced capabilities | Limit privileges and restrict network exposure in the laboratory. |
+| D08 | Ollama with a lightweight local model | Reduce dependency on external inference APIs; the model and resource requirements require validation. AI integration is not implemented. |
+| D09 | Private GitHub repository | Maintain controlled source-code versioning without confidential evidence. |
+| D10 | unittest and FastAPI TestClient | Provide lightweight, reproducible development tests while distinguishing simulated tool responses from integration tests. |
+| D11 | Explicit analysis statuses | Distinguish readable filesystem images, partially analyzed partitioned images, unreadable images and unavailable tools. |
 
-Toute évolution d'une décision doit être documentée avec sa date, sa justification et ses conséquences techniques.
+Design changes should record their rationale, impact and validation evidence.

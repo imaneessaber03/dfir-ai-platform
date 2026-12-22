@@ -1,50 +1,68 @@
-# Architecture — état actuel et cible
+# System Architecture
 
-## Implémentation actuelle (v0.1.0)
-Monolithe modulaire Python. FastAPI sert aussi un frontend HTML/CSS/JS. Une seule application Docker, pas encore de conteneur Ollama.
+## Current Architecture
+
+DFIR Intelligence Hub uses a modular Python monolith. FastAPI serves the HTML, CSS and JavaScript interface and exposes the investigation API. Docker Compose defines a single application service; no AI inference service is currently integrated.
 
 ```mermaid
 flowchart TD
-    U[Navigateur Windows localhost:8000] --> F[HTML CSS JS]
-    F --> A[FastAPI Uvicorn]
-    A --> C[Core Evidence UUID et SHA-256]
-    C --> D[Disk analyzer]
-    D --> T[The Sleuth Kit mmls fsstat fls]
-    C --> V[(Volume evidence_data)]
-    A --> V
+    U["Browser on localhost:8000"] --> F["Web interface"]
+    subgraph APP["Docker application service"]
+        F --> A["FastAPI and Uvicorn"]
+        A --> C["Evidence intake: UUID and SHA-256"]
+        C --> D["Disk forensic analyzer"]
+        D --> T["The Sleuth Kit: mmls, fsstat, fls"]
+        T --> R["Integrity verification and JSON results"]
+    end
+    C --> V[("Persistent evidence volume")]
+    R --> V
+    R --> U
 ```
 
-| Composant | Fichier | Responsabilité |
+| Component | Location | Responsibility |
 |---|---|---|
-| API | backend/main.py | GET /, GET /api/health, POST /api/disk/analyze |
-| Evidence | backend/core/evidence.py | Extension, taille maximale 64 Mio à l'enregistrement, UUID, SHA-256, copie en mode 0400 |
-| Disk | backend/modules/disk/analyzer.py | Appels TSK à arguments fixes, délai de 20 s par outil, statuts, contrôle SHA-256 |
-| UI | backend/static/index.html | Importation, disponibilité des outils, résultats JSON |
-| Stockage | volume evidence_data | /data/evidence et /data/reports |
-| Déploiement | Dockerfile, docker-compose.yml | Python 3.12 slim-bookworm, TSK, e2fsprogs, utilisateur non-root, port local 8000, healthcheck |
+| API | `backend/main.py` | GET /, GET /api/health, POST /api/disk/analyze |
+| Evidence intake | `backend/core/evidence.py` | Extension validation, 64 MiB storage limit, UUID, SHA-256, stored file mode 0400 |
+| Disk analyzer | `backend/modules/disk/analyzer.py` | Fixed TSK arguments, 20-second timeout per tool, analysis status and hash verification |
+| Web interface | `backend/static/index.html` | Evidence upload, tool availability and JSON results |
+| Persistent storage | `evidence_data` volume | `/data/evidence` and `/data/reports` |
+| Deployment | `Dockerfile`, `docker-compose.yml` | Python 3.12 slim-bookworm, TSK, e2fsprogs, non-root user, local port 8000 and health check |
 
-Les formats acceptés sont .raw/.img/.dd. La validation par extension n'est pas une validation intégrale de la structure de l'image. L'API enregistre l'empreinte et la taille, lance les outils, recalcule l'empreinte et écrit le rapport JSON avec date UTC. Aucun fichier fourni n'est exécuté. Les sorties TSK sont limitées à 12000 caractères dans le rapport ; l'original intégral des sorties n'est pas conservé.
+## Evidence Processing
 
-### Contrat actuel des résultats
-evidence (id, name, size, sha256), analysis (status, observations, message), integrity_verified, created_at. Chaque observation contient tool, returncode et output. La preuve est horodatée au moment de création du rapport ; ce n'est pas une chronologie des événements disque.
+Supported file extensions are `.raw`, `.img` and `.dd`. Extension validation alone does not establish image format validity. The application stores the image, records its hash and size, invokes the forensic tools, recomputes the hash and writes a JSON report with a UTC creation timestamp. Uploaded files are never executed. Each TSK output in the report is limited to 12,000 characters; complete raw tool output is not retained.
 
-## Architecture cible (non implémentée)
+The JSON response contains:
+
+- `evidence`: evidence ID, filename, size and SHA-256 hash.
+- `analysis`: analysis status, observations and explanatory message.
+- `integrity_verified`: result of the post-analysis hash comparison.
+- `created_at`: UTC report creation time, not a filesystem event timestamp.
+
+Each observation records `tool`, `returncode` and `output`. Current analysis statuses are `completed`, `partial`, `failed` and `unavailable`.
+
+## Target Architecture
+
+The modular design accommodates additional evidence types and a local inference service. Only the disk analyzer and evidence-management foundation are implemented.
+
 ```mermaid
 flowchart TD
-    U[Interface web] --> API[Backend central FastAPI]
-    API --> D[Disk TSK]
-    API -.-> M[Memory Volatility 3]
-    API -.-> N[Network TShark]
-    D --> E[Artefacts normalisés et références]
+    U["Analyst"] --> API["FastAPI backend"]
+    API --> D["Disk forensic module"]
+    API -.-> M["Memory forensic module: Volatility 3"]
+    API -.-> N["Network forensic module: TShark"]
+    D --> E["Structured evidence observations"]
     M -.-> E
     N -.-> E
-    E -.-> AG[Agent IA contrôlé]
-    AG -.-> L[Ollama service local]
-    AG -.-> VA[Validateur de preuves]
-    VA -.-> R[Rapport unifié]
+    E -.-> AG["Controlled AI agent"]
+    AG -.-> L["Local inference: Ollama"]
+    AG -.-> VA["Evidence reference validation"]
+    VA -.-> R["Investigation report"]
+    R -.-> U
 ```
 
-Le moteur disque initial est le seul module fonctionnel au niveau du code. Les autres composants sont des extensions. L'agent doit utiliser uniquement des fonctions prédéfinies et des preuves normalisées, distinguer observations et hypothèses et refuser les références de preuve inconnues. Le modèle doit être choisi en fonction des performances mesurées avec 16 Go de RAM. SQLite/graphes/chronologie/PDF sont des possibilités à évaluer, pas des services déjà présents.
+Dashed connections indicate architectural capabilities that are not implemented. The AI agent is designed to use predefined functions and structured evidence, distinguish observations from hypotheses, reject unknown evidence references and support analyst review. Model selection will depend on measured local resource requirements. SQLite, timeline visualization and PDF reporting are design options rather than implemented components.
 
-## Limites de sécurité et validation
-Service local uniquement, non authentifié ; pas d'accès réseau public au moteur Docker, au socket Docker ou à des données réelles. Le contrôle strict de taille avant parsing multipart et les offsets des partitions restent à améliorer. Les images disque avec table de partitions ne sont pas entièrement traitées au décalage zéro. La validation réelle du conteneur et de TSK doit être faite avant d'étendre le système.
+## Security and Validation Limits
+
+The application is unauthenticated and intended solely for local laboratory use. The configured container uses a non-root account and reduced privileges. No public Docker endpoint or confidential evidence is required. The current upload limit applies during evidence storage, not before multipart parsing. Multi-partition offset selection is not implemented; partitioned disk images are not fully analyzed at offset zero. Deployment and real TSK integration remain unverified.

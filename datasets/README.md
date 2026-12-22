@@ -1,11 +1,18 @@
-# Données de test
+# Synthetic Test Data
 
-Ne pas déposer de données personnelles ni d'images de véritables disques dans Git.
-Pour une petite image ext4 synthétique, depuis PowerShell après démarrage du conteneur :
+Do not commit personal data or real disk images to the repository. Create a small synthetic ext4 filesystem image from PowerShell after the Docker application service has started:
 
 ```powershell
-docker compose exec app sh -c 'mkdir -p /tmp/demo; echo "document fictif" > /tmp/demo/note.txt; truncate -s 8M /tmp/demo.img; mkfs.ext4 -q -F -d /tmp/demo /tmp/demo.img'
+docker compose exec app sh -c 'mkdir -p /tmp/demo; echo "synthetic test document" > /tmp/demo/note.txt; truncate -s 8M /tmp/demo.img; mkfs.ext4 -q -F -d /tmp/demo /tmp/demo.img'
 docker compose cp app:/tmp/demo.img ./datasets/demo.img
 ```
 
-Il s'agit d'une image de système de fichiers, sans table de partitions : une erreur de mmls est donc attendue; fsstat et fls peuvent l'analyser si les outils fonctionnent. Aucun montage ni accès à un disque réel.
+This is a filesystem image without a partition table. A non-zero return code from `mmls` is expected if no partition table is recognized; `fsstat` and `fls` can inspect the filesystem when The Sleuth Kit is available. The procedure does not mount or access a physical disk.
+
+Verify the hash of the generated image with:
+
+```powershell
+Get-FileHash ./datasets/demo.img -Algorithm SHA256
+```
+
+Import the image through the local interface and compare its hash with the investigation result.

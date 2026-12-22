@@ -1,49 +1,119 @@
-# DFIR Intelligence Hub — Phase 1
+# DFIR Intelligence Hub
 
-Mini-projet académique de DFIR assisté par IA. Version 0.1.0 : socle initial.
-Modules futurs : mémoire et réseau. Agent IA non encore implémenté.
+## Project Overview
 
-## Installation
+DFIR Intelligence Hub is an academic project focused on AI-assisted Digital Forensics and Incident Response (DFIR). It addresses the time and effort required to examine digital evidence, interpret forensic artifacts, and produce traceable investigation findings.
 
-Prérequis : Docker Desktop, Docker Compose, Git, navigateur.
-Dans le dossier du projet :
+The platform provides a modular foundation for digital evidence intake, integrity verification, and disk forensic analysis. Its intended AI agent will assist security analysts by interpreting structured observations, correlating evidence, and generating reviewable findings without replacing human judgment.
 
-```powershell
-docker compose config
-docker compose up --build -d
-docker compose ps
+The current implementation focuses on disk image inspection. AI-assisted interpretation is an architectural objective and is not yet integrated.
+
+## Objectives
+
+- Automate repetitive digital forensic analysis tasks.
+- Preserve and verify digital evidence integrity using SHA-256.
+- Extract and organize disk forensic observations.
+- Maintain traceability through evidence identifiers and structured investigation records.
+- Support evidence-based interpretation and investigation reporting.
+- Ensure human oversight of AI-generated findings.
+
+## Technologies
+
+- Python
+- FastAPI
+- Uvicorn
+- HTML, CSS and JavaScript
+- The Sleuth Kit
+- e2fsprogs
+- Docker and Docker Compose
+- unittest and HTTPX
+- Git and GitHub
+- Ollama (planned AI integration)
+
+## Project Structure
+
+```text
+dfir-ai-platform/
+├── backend/
+│   ├── core/
+│   │   └── evidence.py
+│   ├── modules/
+│   │   ├── disk/
+│   │   │   └── analyzer.py
+│   │   ├── memory/
+│   │   └── network/
+│   ├── agent/
+│   ├── static/
+│   │   └── index.html
+│   └── main.py
+├── datasets/
+│   └── README.md
+├── docs/
+│   ├── deployment.md
+│   └── validation.md
+├── tests/
+│   ├── test_api.py
+│   ├── test_disk_analyzer.py
+│   └── test_initial.py
+├── .dockerignore
+├── .gitignore
+├── ARCHITECTURE.md
+├── DECISIONS.md
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+├── requirements-dev.txt
+└── README.md
 ```
 
-Ouvrir http://localhost:8000. Health : http://localhost:8000/api/health .
-Créer l'image synthétique décrite dans datasets/README.md et l'importer dans l'interface.
+## System Architecture
 
-## Vérifications
+The platform uses a modular FastAPI application that serves the web interface and orchestrates digital evidence processing. Uploaded disk images receive a unique evidence identifier and a SHA-256 hash before inspection.
 
-```powershell
-docker compose logs app
-docker compose exec app mmls -V
+The disk forensic module invokes The Sleuth Kit to examine disk images. The application verifies the stored evidence hash after analysis and records tool observations and integrity results in JSON. Docker Compose defines the application service and persistent evidence storage.
+
+```mermaid
+flowchart TD
+    U["Analyst"] --> W["Web interface"]
+    subgraph D["Docker application service"]
+        W --> A["FastAPI backend"]
+        A --> E["Evidence intake and SHA-256"]
+        E --> T["Disk forensic module"]
+        T --> S["The Sleuth Kit"]
+        S --> V["Integrity verification"]
+        V --> R["Structured JSON results"]
+    end
+    E --> P[("Evidence volume")]
+    R --> P
+    R --> U
 ```
 
-Tests unitaires localement (Python 3.12) :
-```powershell
-python -m unittest discover -s tests -v
-```
+The architecture is designed to support additional forensic modules and a local AI agent. AI-based findings will require verifiable evidence references and analyst review. These AI capabilities are not part of the current implementation.
 
-## Arrêt
+## Security and Data Privacy
 
-```powershell
-docker compose down
-```
+- Restrict the application to a local laboratory environment.
+- Use synthetic or explicitly authorized evidence and avoid sensitive data in the repository.
+- Validate file extensions and enforce a 64 MiB evidence storage limit.
+- Calculate and verify SHA-256 hashes to detect changes to stored evidence.
+- Preserve evidence identifiers, tool outputs, and timestamped investigation records.
+- Configure Docker to run as a non-root user with reduced privileges and localhost-only port exposure.
+- Exclude credentials and confidential evidence from version control.
 
-Les preuves et rapports JSON restent dans le volume Docker. Ne pas utiliser de données réelles
-ou sensibles. L'interface n'est pas authentifiée : uniquement localhost, environnement de TP.
-Le code n'exécute jamais les fichiers importés. La limite d'enregistrement est de 64 Mio
-(l'API n'impose pas encore une limite stricte avant réception du multipart).
-La première intégration TSK est limitée aux images brutes ; pour les images partitionnées,
-la sélection du décalage de partition reste à développer. Pas de timeline, agent IA ni PDF à ce stade.
+The application does not yet provide a complete chain-of-custody system, authentication, or automated anonymization. Human validation of AI-generated findings remains a design requirement.
 
-## Architecture
+## Project Status
 
-Application FastAPI + interface HTML légère sur un même service pour limiter le temps de mise en place.
-Le moteur disque est séparé dans backend/modules/disk ; core est partagé au sein des futurs modules.
-Ollama sera intégré via un service distinct à l'étape suivante.
+In progress — December 2026.
+
+## Architecture Documentation
+
+- [System Architecture](ARCHITECTURE.md)
+- [Technical Decisions](DECISIONS.md)
+- [Deployment Guide](docs/deployment.md)
+- [Synthetic Test Data](datasets/README.md)
+- [Validation Report](docs/validation.md)
+
+## Author
+
+Imane Essaber
