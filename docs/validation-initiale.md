@@ -17,3 +17,14 @@ Captures à réaliser sur Windows :
 5. Analyse du fichier synthétique : résultat et empreinte SHA-256.
 
 Les modules mémoire, réseau et agent IA sont réservés ; ils ne sont pas fonctionnels dans v0.1.0.
+
+## Correction du 22 décembre 2026
+
+Le statut de lecture distingue maintenant une image de système de fichiers lisible
+sans table de partitions reconnue, une analyse partielle d'un disque partitionné,
+une image illisible et un outil indisponible. Les sorties d'origine sont conservées,
+dans la limite d'affichage existante. Les six nouveaux tests de statut utilisent
+des codes de retour simulés ; ils ne constituent pas une exécution de TSK.
+
+Résultat local : 10 tests réussis. Docker Desktop et TSK restent à vérifier sur
+le PC Windows ; aucune capture Docker ou analyse TSK réelle n'a été générée ici.
