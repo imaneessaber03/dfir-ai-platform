@@ -1,6 +1,19 @@
 # Synthetic Demonstration
 
-The two examples use generated evidence and can be presented without sharing private case files. Follow the [deployment guide](../docs/deployment.md) first.
+The two examples use generated evidence. Follow the [deployment guide](../docs/deployment.md) to reproduce them. The result below can be reviewed directly on GitHub.
+
+## Sample Investigation Result
+
+This excerpt represents the generated report for the synthetic SSH case. All six records refer to the documentation address `192.0.2.10`.
+
+| Output | Recorded value |
+|---|---|
+| Observations | Six normalized SSH authentication events |
+| Finding F01 | Repeated failed logons followed by success from the same IP within five minutes |
+| Review priority and confidence | Medium |
+| Evidence | `E001:1`–`E001:5` are five failures between 12:00:01 and 12:00:05 UTC. `E001:6` records a success at 12:00:06 UTC. |
+| ATT&CK mapping | `T1110.001` for a password-guessing pattern, subject to analyst verification |
+| Analyst follow-up | Compare the account, source address, NAT and MFA records, and check whether the user recognizes the successful session. |
 
 ## Disk Image Acquisition in the Dashboard
 

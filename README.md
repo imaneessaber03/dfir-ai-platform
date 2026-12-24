@@ -1,19 +1,26 @@
 # DFIR Intelligence Hub
 
+[Architecture](ARCHITECTURE.md) · [Synthetic case walkthrough](datasets/README.md#sample-investigation-result) · [Setup](#getting-started) · [Validation](docs/validation.md)
+
 ## Project Overview
 
-DFIR Intelligence Hub is an AI-assisted Digital Forensics and Incident Response (DFIR) platform for local investigations. From the dashboard, an investigator can select an evidence source, launch acquisition, follow the investigation, and export a traceable incident report.
+DFIR Intelligence Hub is a local Digital Forensics and Incident Response (DFIR) application that turns a disk image into a reviewable incident report. An investigator can select an evidence source in the dashboard, launch acquisition, follow progress, and open a timeline, evidence-linked findings, and exportable JSON and PDF reports.
 
 The end-to-end disk image workflow has been validated on a segmented Windows E01 image and a Linux ext4 RAW image. The other acquisition modes cover live system collection and protected RAW copying from a physical disk. Their validation boundaries are listed below.
 
-## Objectives
+## Engineering Highlights
 
-- Automate repetitive digital forensic analysis tasks.
-- Preserve and verify digital evidence integrity using SHA-256.
-- Extract and organize disk forensic observations.
-- Maintain traceability through evidence identifiers and structured investigation records.
-- Support evidence-based interpretation and investigation reporting.
-- Ensure human oversight of AI-generated findings.
+| Area | What the project demonstrates |
+|---|---|
+| Digital forensics | E01 and RAW intake, SHA-256 verification, read-only extraction, evidence identifiers and a hash-linked custody manifest. |
+| Incident analysis | UTC event normalization and rules for patterns such as log clearing, Defender detections and repeated SSH failures followed by success. Findings cite the underlying records. |
+| Application engineering | A Python host collector, a FastAPI dashboard in Docker, background jobs, local SQLite review history, and verifiable JSON/PDF export. |
+| Tool integration | Dissect for filesystem and event parsing, The Sleuth Kit for quick RAW inspection, and installed Zimmerman tools for complementary Windows artifact exports. |
+| Applied AI | Local Qwen2.5 inference through Ollama for examination and triage ordering, with structured responses and analyst review. |
+
+## Example Investigation
+
+In a [reproducible synthetic case](datasets/README.md#sample-investigation-result), the pipeline processed **six SSH records** and produced **one finding**. It linked five failed logons followed by a success from the same address to evidence references `E001:1` through `E001:6`. The finding is a review trigger. An analyst checks the account activity and corroborating records before drawing conclusions.
 
 ## Technologies
 
