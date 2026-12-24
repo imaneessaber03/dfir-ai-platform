@@ -1,5 +1,7 @@
 # Local incident investigation
 
+Use the [acquisition dashboard](acquisition.md) for guided image intake, local collection and physical RAW imaging. The commands in this guide provide a separate file-based workflow for scripted acquisitions and report revisions.
+
 Run from the repository root with Python 3.12 or 3.13. Keep case folders under the ignored `data/` directory. Use only authorized, stable sources. A working copy of a log is not a live disk acquisition. Keep the original read-only and retain the acquisition manifest outside the analysis machine.
 
 ## Acquisition
@@ -36,7 +38,7 @@ Dissect verifies the logical stream, reads the partition table and copies select
 python -m backend.agent.pipeline data/case-a
 ```
 
-The pipeline validates the manifest and preserved copies, normalizes records to UTC, correlates events within a single declared asset and generates results once. Use --revision 2 with pipeline and publish_local to generate and select a separate results-2 folder before import. The local transfer rejects a conflicting case already imported. If a check fails, preserve the failed folder for review. Never overwrite or repair evidence in place.
+The pipeline validates the manifest and preserved copies, normalizes records to UTC, correlates events within a single declared asset and generates results once. Run the pipeline with `--revision 2` to create a separate `results-2` folder. Use `publish_local --revision 2 --separate` to import that revision alongside the original. If a check fails, preserve the failed folder for review. Use a fresh revision for any subsequent report.
 
 - `results/normalized.json` contains selected normalized events. It may contain sensitive metadata.
 - `results/report.json` contains evidence references, the acquisition register, assessments and response priorities.
@@ -65,7 +67,7 @@ Method references: [NIST SP 800-86](https://csrc.nist.gov/pubs/sp/800/86/final) 
 
 ## Offline incident workflow
 
-The host-side collector and orchestrator are documented in [Local incident investigation](investigation.md). This workflow is separate from the 64 MiB upload service.
+The [host-side collector](acquisition.md) supports large disk images and case acquisition. The 64 MiB upload limit applies to the separate quick RAW inspection.
 
 ```mermaid
 flowchart LR
@@ -82,4 +84,4 @@ flowchart LR
     K --> L[Analyst decision]
 ```
 
-The collector reads existing sources. It does not create live physical disk images. The event reader freezes values before advancing to the next record. The orchestrator rejects broken custody links, mismatched copies and unresolved references. The optional model can suggest an order for up to eight recorded findings. The server rejects unknown IDs and preserves severity tiers. No component is authorized to execute containment, removal or recovery commands.
+The standalone acquisition commands above ingest existing sources. The dashboard also provides a protected physical RAW mode with hardware validation pending. The orchestrator rejects broken custody links, mismatched copies and unresolved references. The local model can suggest an order for up to eight recorded findings. The server rejects unknown IDs and preserves severity tiers. Response recommendations are advisory.

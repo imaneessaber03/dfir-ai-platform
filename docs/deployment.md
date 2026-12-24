@@ -1,86 +1,40 @@
 # Deployment Guide
 
-## Prerequisites
+## Windows Setup
 
-- Docker Desktop with Linux containers enabled
-- Docker Compose
-- Git
-- A web browser
-- Python 3.12 for development tests outside Docker (optional)
-
-## Local Deployment
-
-From the repository root in Windows PowerShell:
+Install Python 3.12 or 3.13 with Tk, Git, Docker Desktop with Linux containers, and a browser. Run these commands from the repository root.
 
 ```powershell
-docker compose version
-docker compose config
-docker compose up --build -d
-docker compose ps
-```
-
-Open [http://localhost:8000](http://localhost:8000). The health endpoint exposes application status and forensic tool availability:
-
-```powershell
-Invoke-RestMethod http://localhost:8000/api/health
-docker compose logs --tail 100 app
-docker compose exec app mmls -V
-```
-
-The application binds port 8000 to localhost and runs with a non-root user inside the container. The named volume `evidence_data` persists evidence files and JSON reports.
-
-## Synthetic Test Data
-
-Follow the [synthetic data guide](../datasets/README.md) to create an authorized filesystem image and import it through the web interface. Compare the original hash with the evidence hash recorded in the report:
-
-```powershell
-Get-FileHash ./datasets/demo.img -Algorithm SHA256
-```
-
-A filesystem image without a partition table may produce a non-zero return code from `mmls`; examine the actual outputs of `fsstat` and `fls` as well as the final integrity result.
-
-## Development Tests
-
-```powershell
-python -m pip install -r requirements-dev.txt
-python -m unittest discover -s tests -v
-```
-
-## Stop the Application
-
-```powershell
-docker compose down
-```
-
-This removes the project containers and network without removing the named volume. Preserve evidence and reports; do not remove volumes without appropriate authorization and backup.
-
-## Scope and Limitations
-
-Use synthetic or explicitly authorized laboratory data only. The application is not authenticated, and public exposure is not supported. The 64 MiB limit applies when saving evidence, not before multipart parsing. Partition-offset analysis and per-file timelines are not implemented. See the [validation report](validation.md) for the Docker and ext4 test results.
-
-## Optional Local Summary
-
-Run these commands from the project root. Initial setup downloads the Ollama image and model.
-
-```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-forensics.txt
 docker compose --profile ai up -d --build
 docker compose exec ollama ollama pull qwen2.5:0.5b
 ```
 
-After analyzing a synthetic disk image, open **AI review** and select **Generate local summary**. Compare the draft with the recorded tool results. A successful integrity check only confirms that the stored image matched its intake digest at verification time.
+Double-click `start-collector.pyw`, select your evidence directory, and open the [dashboard](http://127.0.0.1:8000/). Use this exact hostname and port for the collector’s browser origin check. The dashboard runs on port 8000 and the collector on port 8765. See the [acquisition guide](acquisition.md) for Linux, environment variables, and local Zimmerman configuration.
 
-The API accepts `POST /api/reports/{evidence_id}/summary` for completed or partial inspections with a verified digest. It reads the saved report without modifying it. The model receives no disk bytes, filenames, identifiers or raw output. A missing or busy model returns HTTP 503. Stop inference with `docker compose stop ollama`. The disk service remains available.
+## Verify the Services
 
-## Investigation History
+```powershell
+docker compose --profile ai ps
+Invoke-RestMethod http://127.0.0.1:8000/api/health
+docker compose exec ollama ollama list
+```
 
-Use **New investigation** to upload an image. Search by filename or evidence ID. Repeated uploads are separate investigations even when the hashes match. Select a row to view the recorded results without reprocessing the evidence. **Download PDF** exports a one-page summary for the selected ID. Select **JSON** and **Download JSON** to export the recorded tool output. Keep both formats private.
+The health endpoint reports tool availability inside Docker. Acquisition depends on the host collector and access to the selected source. If the dashboard cannot reach the collector, start the launcher and check `data/collector.log`. If the model is unavailable, verify that Ollama is running and that its model list includes `qwen2.5:0.5b`.
 
-The history reads the local reports directory on each request. The dashboard shows the most recent investigation on startup. This unauthenticated interface is intended for a single-user lab.
+## Run a Local Investigation
 
-## Timeline and Analyst Review
+1. Select **New investigation** and choose an acquisition mode.
+2. Enter the case details, select an authorized source, then start the job.
+3. Review progress and warnings. Open the resulting report from the completion screen or investigation history.
+4. Inspect the references, timeline and response recommendations. Download the PDF or JSON using the report controls.
+5. Open **AI review** to review prioritization when eligible. The model suggestions and review decisions are stored separately from the underlying report.
 
-Expand a timestamp to check its original fsstat line. Only explicit UTC values for creation, last write, last mount and last check are supported. Missing timestamps do not prove the absence of activity.
+Start with the [synthetic demonstration](../datasets/README.md) to create a small image or run a case containing a reproducible detection. The **Quick RAW inspection** path accepts small uploads and produces its own inspection summary. The host collector supports full image intake, artifact preservation and the incident report workflow.
 
-Generate a draft, compare it with the report, select a decision and enter a note. Each saved decision is final for that draft. Generate a new draft for a separate review. Drafts generated before review storage was enabled cannot be recovered.
+## Case Storage and Shutdown
 
-The local volume stores drafts and notes in `/data/reviews.sqlite3`. The service has no user authentication. Decisions are local annotations without verified reviewer identity or tamper protection. They are excluded from the PDF and original JSON.
+The collector keeps case artifacts and exports under `data/acquisitions/` by default. Docker’s `evidence_data` volume stores the imported report pairs, quick uploads and review database. The `models` volume stores the Ollama model. Stop the services using `docker compose --profile ai down` after active jobs finish. Preserve the data and model volumes when restarting the application.
+
+The services are designed for a trusted local operator. See the [validation report](validation.md) for verified workflows and remaining limitations.

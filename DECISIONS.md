@@ -1,19 +1,15 @@
 # Technical Decisions
 
-This document records the design rationale and distinguishes implemented capabilities from architectural targets.
+| Decision | Rationale |
+|---|---|
+| Run acquisition and report review in separate local services | The host collector can read evidence directly from the investigator’s machine. The Docker application serves the dashboard and receives checked reports through a separate transfer step. |
+| Preserve identified artifacts with SHA-256 | The manifest records provenance and a reference for each stored copy. Verification compares digests at controlled points. The local custody record is hash-linked and unsigned. |
+| Use Dissect for the investigation workflow and Sleuth Kit for quick inspection | Dissect reads supported segmented images and filesystems from the host. The quick inspection path uses the established Sleuth Kit tools for small RAW uploads. |
+| Execute Zimmerman tools on verified working copies | Local executables provide complementary forensic exports while keeping disk images and case CSVs out of the Docker report volume. |
+| Use deterministic parsing and correlation | Findings can be traced to specific records and reviewed without relying on a model-generated interpretation of raw evidence. |
+| Host Qwen2.5 0.5B with Ollama | A small local model fits the bounded tasks of examination ordering and review prioritization. The application supplies limited structured inputs and validates the proposed order. |
+| Store report pairs and analyst reviews separately | The JSON and PDF record the investigation. SQLite stores review decisions and notes associated with model drafts. |
+| Require explicit physical-disk authorization | The RAW engine requires an eligible read-only source, destination capacity and a typed confirmation. It checks the copy against the source digest. |
+| Keep the interface browser-based and local | FastAPI and plain HTML, CSS and JavaScript keep setup simple. The application and the acquisition service bind to loopback for single-operator use. |
 
-| ID | Decision | Rationale and implementation status |
-|---|---|---|
-| D01 | Modular disk, memory and network investigation domains | Extend the platform without redesigning the shared evidence-processing foundation. Only the disk module is implemented. |
-| D02 | Modular FastAPI monolith | Restrict deployment complexity while maintaining explicit component boundaries. |
-| D03 | Integrated HTML, CSS and JavaScript | Avoid an additional frontend runtime and keep the laboratory deployment lightweight. |
-| D04 | The Sleuth Kit (mmls, fsstat, fls) | Use established command-line disk forensic utilities; integration is present in code and container configuration, with execution pending validation. |
-| D05 | SHA-256, UUID, read-only file mode and post-analysis verification | Provide evidence integrity checks and traceability without claiming absolute immutability. |
-| D06 | JSON records and a persistent Docker volume | Store evidence reports as JSON and keep draft reviews in a separate SQLite database. |
-| D07 | Local Docker deployment with a non-root user and reduced capabilities | Limit privileges and restrict network exposure in the laboratory. |
-| D08 | Ollama with a lightweight local model | Use Qwen2.5 0.5B for optional local drafts. Limit inputs to status fields and release model memory after generation. |
-| D09 | Private GitHub repository | Maintain controlled source-code versioning without confidential evidence. |
-| D10 | unittest and FastAPI TestClient | Provide lightweight, reproducible development tests while distinguishing simulated tool responses from integration tests. |
-| D11 | Explicit analysis statuses | Distinguish readable filesystem images, partially analyzed partitioned images, unreadable images and unavailable tools. |
-
-Design changes should record their rationale, impact and validation evidence.
+See the [architecture](ARCHITECTURE.md) for component boundaries and the [validation report](docs/validation.md) for observed results.
