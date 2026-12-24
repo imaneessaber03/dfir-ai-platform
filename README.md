@@ -2,11 +2,9 @@
 
 ## Project Overview
 
-DFIR Intelligence Hub is an academic project focused on AI-assisted Digital Forensics and Incident Response (DFIR). It addresses the time and effort required to examine digital evidence, interpret forensic artifacts, and produce traceable investigation findings.
+DFIR Intelligence Hub is an AI-assisted Digital Forensics and Incident Response (DFIR) platform for local investigations. From the dashboard, an investigator can select an evidence source, launch acquisition, follow the investigation, and export a traceable incident report.
 
-The local case workflow preserves selected evidence from Windows EWF images, EVTX files, Linux SSH logs, Zeek JSON and individual files. It correlates recorded events, checks candidate indicators against a local feed and produces an incident brief with source references and response recommendations.
-
-The model does not inspect raw files or determine whether an incident occurred. Analysts can inspect recorded UTC filesystem timestamps, check their source lines and record a decision for each AI draft. The original JSON report stays unchanged.
+The end-to-end disk image workflow has been validated on a segmented Windows E01 image and a Linux ext4 RAW image. The other acquisition modes cover live system collection and protected RAW copying from a physical disk. Their validation boundaries are listed below.
 
 ## Objectives
 
@@ -31,7 +29,16 @@ The model does not inspect raw files or determine whether an incident occurred. 
 - Docker and Docker Compose
 - unittest and HTTPX
 - Git and GitHub
-- Ollama with Qwen2.5 0.5B (optional)
+- Ollama with Qwen2.5 0.5B for local AI-assisted investigation
+
+## End-to-End Investigation Workflow
+
+1. **Select the source.** Create a case in **New investigation** and select an existing E01 or RAW image, an authorized live system, or an eligible physical disk. The physical mode is designed to create a RAW image before analysis.
+2. **Acquire and verify.** The local collector reads the source, calculates SHA-256, and compares it with a reference when available. For an existing disk image, acquisition includes extracting the relevant artifacts from supported partitions and filesystems.
+3. **Preserve and register.** The collector stores verified artifact copies, assigns evidence identifiers, and records source details and processing history in the case manifest.
+4. **Examine and correlate.** Forensic parsers normalize selected events in UTC and link them to the underlying records. Installed Zimmerman tools add structured CSV exports for supported Windows artifacts. Rules correlate observations and check indicators against a local feed when one is supplied.
+5. **Prioritize and review.** The local model can order supported follow-up examinations and help the investigator review evidence-backed findings.
+6. **Report and export.** The dashboard provides findings, evidence references, a timeline, response recommendations, and a downloadable PDF. The case workspace retains the JSON report and evidence needed to reproduce the investigation.
 
 ## Project Structure
 
@@ -69,7 +76,24 @@ flowchart LR
     B -. "Review order" .-> I
 ```
 
-The collector runs on the investigator's host. Docker Compose runs the dashboard and optional Ollama service. The case workspace retains the original source reference, verified artifacts, custody entries, processing records and parser exports. The collector imports the report pair into the dashboard. The quick RAW inspection uses The Sleuth Kit and has a separate 64 MiB upload limit.
+The collector runs on the investigator's host. Docker Compose runs the dashboard and the Ollama service used by the AI profile. The collector imports the PDF and JSON report pair into the dashboard. The quick RAW inspection uses The Sleuth Kit and has a separate 64 MiB upload limit.
+
+## How the AI Agent Works
+
+### Agent design and model choice
+
+The agent is implemented in Python. The [collector](backend/collector.py) coordinates acquisition and invokes the [investigation pipeline](backend/agent/pipeline.py). The pipeline calls deterministic forensic functions for parsing, evidence checks, and correlation. [The model adapter](backend/agent/summary.py) sends bounded prompts to Ollama and checks the returned decisions. The project uses the pre-trained Qwen2.5 0.5B model, loaded as `qwen2.5:0.5b`.
+
+Qwen2.5 0.5B was selected for a local deployment with modest resources and short decision tasks. Ollama provides an HTTP interface inside the Compose network. The prompt inputs are structured investigation metadata, which keeps raw evidence and full parser exports in the local case workspace.
+
+### Decisions and value to the investigator
+
+| Point in the pipeline | Input to the model | How the result is used |
+|---|---|---|
+| Follow-up examination after Windows log clearing | Count of clear events and a choice between MFT and USN | Orders the available read-only examinations so the investigator can start with the most relevant source. |
+| Review of a generated incident report | Up to eight existing finding IDs with severity, confidence, technique and reference counts | Suggests a review order within each severity tier. The dashboard links each item to the recorded evidence. |
+
+The application validates the choice or finding IDs against the allowed set. The investigator can review the suggestion and record a decision. SHA-256 checks, event correlations, findings, and report generation run through deterministic code. If the model is unavailable, the investigation and report still run. The AI review requires the Ollama service and a loaded model.
 
 ## Getting Started
 
@@ -78,10 +102,11 @@ Install Python 3.12 or 3.13 and Docker Desktop. From the repository root on Wind
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-forensics.txt
-docker compose up -d --build
+docker compose --profile ai up -d --build
+docker compose exec ollama ollama pull qwen2.5:0.5b
 ```
 
-Double-click **start-collector.pyw** and select an evidence folder. Open the [local dashboard](http://127.0.0.1:8000/) and choose **New investigation**. See the [acquisition guide](docs/acquisition.md) for Linux setup, optional Ollama and local Zimmerman tools.
+Double-click **start-collector.pyw** and select an evidence folder. Open the [local dashboard](http://127.0.0.1:8000/) and choose **New investigation**. After the report is generated, open **AI review** to inspect the model-assisted review. See the [acquisition guide](docs/acquisition.md) for Linux setup and local Zimmerman tools.
 
 ## Validation and Scope
 
