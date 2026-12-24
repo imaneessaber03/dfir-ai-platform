@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import sqlite3
+from hashlib import sha256
 from contextlib import closing
 from typing import Literal
 from uuid import uuid4
@@ -66,7 +67,17 @@ def history():
 
 @app.get("/api/reports/{evidence_id}/pdf")
 def export_pdf(evidence_id: UUID):
-    return Response(case_pdf(read_report(evidence_id)), media_type="application/pdf",
+    report = read_report(evidence_id)
+    if report.get("kind") in ("windows_ewf", "incident"):
+        path = DATA / "reports" / f"{evidence_id}.pdf"
+        if not path.is_file():
+            raise HTTPException(404, "Imported PDF not found.")
+        content = path.read_bytes()
+        if sha256(content).hexdigest() != report.get("pdf_sha256"):
+            raise HTTPException(409, "PDF digest mismatch.")
+    else:
+        content = case_pdf(report)
+    return Response(content, media_type="application/pdf",
                     headers={"Content-Disposition": f'attachment; filename="dfir-{evidence_id}.pdf"',
                              "Cache-Control": "no-store"})
 
@@ -94,7 +105,9 @@ def context(evidence_id: UUID):
         drafts = [{**json.loads(body), "decision": decision, "note": note,
                    "reviewed_at": stamp, "review_required": decision is None}
                   for body, decision, note, stamp in rows]
-    return {"events": timeline(report), "drafts": drafts}
+    events = (report["analysis"]["events"] if report.get("kind") in ("windows_ewf", "incident")
+              else timeline(report))
+    return {"events": events, "drafts": drafts}
 
 
 @app.post("/api/reports/{evidence_id}/reviews/{draft_id}")
@@ -145,3 +158,19 @@ def analyze(file: UploadFile = File(...)):
     (report_dir / (evidence["id"] + ".json")).write_text(
         json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     return result
+
+
+@app.post("/api/examination-order")
+def examination_order(clears: int):
+    from backend.agent.summary import generate
+    if not 1 <= clears <= 1000000:
+        raise HTTPException(400,"Invalid event count")
+    schema={"type":"object","properties":{"first":{"type":"string","enum":["USN","MFT"]}},
+            "required":["first"]}
+    try:
+        choice=json.loads(generate({},[],schema,clears)["draft"])["first"]
+        if choice not in ("MFT","USN"):
+            raise ValueError()
+        return {"first":choice}
+    except (RuntimeError,ValueError,KeyError,TypeError) as exc:
+        raise HTTPException(503,"Planner unavailable") from exc

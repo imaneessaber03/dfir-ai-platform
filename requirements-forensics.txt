@@ -1,0 +1,6 @@
+-r requirements.txt
+dissect.evidence==3.13
+dissect.volume==3.18
+dissect.ntfs==3.16
+dissect.eventlog==3.11
+dissect.extfs==3.15

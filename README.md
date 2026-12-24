@@ -4,7 +4,7 @@
 
 DFIR Intelligence Hub is an academic project focused on AI-assisted Digital Forensics and Incident Response (DFIR). It addresses the time and effort required to examine digital evidence, interpret forensic artifacts, and produce traceable investigation findings.
 
-The platform provides a modular foundation for digital evidence intake, integrity verification, and disk forensic analysis. Analysts can request a local AI draft based on the integrity result, inspection status and forensic tool exit codes.
+The local case workflow preserves selected evidence from Windows EWF images, EVTX files, Linux SSH logs, Zeek JSON and individual files. It correlates recorded events, checks candidate indicators against a local feed and produces an incident brief with source references and response recommendations.
 
 The model does not inspect raw files or determine whether an incident occurred. Analysts can inspect recorded UTC filesystem timestamps, check their source lines and record a decision for each AI draft. The original JSON report stays unchanged.
 
@@ -23,6 +23,7 @@ The model does not inspect raw files or determine whether an incident occurred. 
 - FastAPI
 - Uvicorn
 - HTML, CSS and JavaScript
+- Dissect (EWF, partitions, NTFS and EVTX)
 - The Sleuth Kit
 - e2fsprogs
 - SQLite
@@ -37,91 +38,77 @@ The model does not inspect raw files or determine whether an incident occurred. 
 ```text
 dfir-ai-platform/
 ├── backend/
-│   ├── core/
-│   │   ├── evidence.py
-│   │   ├── reporting.py
-│   │   └── timeline.py
-│   ├── modules/
-│   │   ├── disk/
-│   │   │   └── analyzer.py
-│   │   ├── memory/
-│   │   └── network/
-│   ├── agent/
-│   │   └── summary.py
-│   ├── static/
-│   │   └── index.html
-│   └── main.py
-├── datasets/
-│   └── README.md
-├── docs/
-│   ├── deployment.md
-│   └── validation.md
-├── tests/
-│   ├── test_api.py
-│   ├── test_disk_analyzer.py
-│   ├── test_disk_integration.py
-│   ├── test_initial.py
-│   ├── test_reports.py
-│   ├── test_summary.py
-│   └── test_timeline.py
-├── .dockerignore
-├── .gitignore
-├── ARCHITECTURE.md
-├── DECISIONS.md
-├── Dockerfile
+│   ├── agent/          # Preservation, forensic parsing, correlation, AI review and reports
+│   ├── core/           # Evidence storage, timeline and quick inspection reports
+│   ├── modules/disk/   # Sleuth Kit integration
+│   ├── static/         # Investigation dashboard
+│   ├── collector.py    # Local acquisition service
+│   └── main.py         # Dashboard API and report review
+├── datasets/          # Synthetic data guidance
+├── docs/              # Setup, architecture and validation
+├── tests/             # Acquisition, pipeline, parser and API tests
 ├── docker-compose.yml
-├── requirements.txt
-├── requirements-dev.txt
-└── README.md
+├── requirements-forensics.txt
+└── start-collector.pyw
 ```
 
 ## System Architecture
 
-The platform uses a modular FastAPI application that serves the web interface and orchestrates digital evidence processing. Uploaded disk images receive a unique evidence identifier and a SHA-256 hash before inspection.
-
-The disk forensic module invokes The Sleuth Kit to examine disk images. The application verifies the stored evidence hash after analysis and records tool observations and integrity results in JSON. The dashboard lists saved investigations by date and supports searches by filename or evidence ID. Each investigation provides a one-page PDF summary and the original JSON report.
-
 ```mermaid
-flowchart TD
-    U["Analyst"] --> W["Web interface"]
-    subgraph D["Docker application service"]
-        W --> A["FastAPI backend"]
-        A --> E["Evidence intake and SHA-256"]
-        E --> T["Disk forensic module"]
-        T --> S["The Sleuth Kit"]
-        S --> V["Integrity verification"]
-        V --> R["Structured JSON results"]
-    end
-    E --> P[("Evidence volume")]
-    R --> P
-    R --> U
+flowchart LR
+    A["Investigator"] --> B["Local dashboard"]
+    B --> C["Host collector"]
+    C --> D["Read source and verify SHA-256"]
+    D --> E["Preserve artifacts and manifest"]
+    E --> F["Normalize events and correlate evidence"]
+    E --> G["Zimmerman CSV exports when configured"]
+    F --> H["JSON and PDF"]
+    G --> H
+    H --> B
+    F -. "Examination priority" .-> I["Local Ollama"]
+    B -. "Review order" .-> I
 ```
 
-The optional Ollama service receives only structured status fields. The application displays its draft separately and leaves the original report unchanged.
+The collector runs on the investigator's host. Docker Compose runs the dashboard and optional Ollama service. The case workspace retains the original source reference, verified artifacts, custody entries, processing records and parser exports. The collector imports the report pair into the dashboard. The quick RAW inspection uses The Sleuth Kit and has a separate 64 MiB upload limit.
+
+## Getting Started
+
+Install Python 3.12 or 3.13 and Docker Desktop. From the repository root on Windows, set up the collector and start the dashboard.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-forensics.txt
+docker compose up -d --build
+```
+
+Double-click **start-collector.pyw** and select an evidence folder. Open the [local dashboard](http://127.0.0.1:8000/) and choose **New investigation**. See the [acquisition guide](docs/acquisition.md) for Linux setup, optional Ollama and local Zimmerman tools.
+
+## Validation and Scope
+
+| Workflow | Validation |
+|---|---|
+| Disk image acquisition | Tested through report generation with a segmented Windows E01 and a Linux ext4 RAW image. |
+| Live acquisition | Basic system collection tested locally. RAM capture requires a supported tool and separate hardware validation. |
+| Physical RAW imaging | Copy, integrity checks, extraction and reporting tested with a laboratory file. Physical-device validation is pending. |
+| Zimmerman exports | Local parser routing and CSV exports tested on preserved Windows artifacts. Coverage depends on the available inputs and tools. |
 
 ## Security and Data Privacy
 
-- Restrict the application to a local laboratory environment.
-- Use synthetic or explicitly authorized evidence and avoid sensitive data in the repository.
-- Validate file extensions and enforce a 64 MiB evidence storage limit.
-- Calculate and verify SHA-256 hashes to detect changes to stored evidence.
-- Preserve evidence identifiers, tool outputs, and timestamped investigation records.
-- Configure Docker to run as a non-root user with reduced privileges and localhost-only port exposure.
-- Exclude credentials and confidential evidence from version control.
+- Run the dashboard and collector on a trusted local workstation with authorized sources.
+- Keep evidence, CSV exports, incident reports, credentials and machine-specific settings out of Git.
+- Record verification against a supplied reference separately from digest calculation.
+- Retain the custody manifest and validated report with the case. The local custody record is unsigned.
+- Review evidence references before acting on findings or AI review suggestions.
 
-The application does not yet provide a complete chain-of-custody system, authentication, or automated anonymization. Analysts must verify generated text against the recorded observations.
+## Documentation
 
-## Project Status
-
-In progress — December 2026.
-
-## Architecture Documentation
-
-- [System Architecture](ARCHITECTURE.md)
-- [Technical Decisions](DECISIONS.md)
-- [Deployment Guide](docs/deployment.md)
-- [Synthetic Test Data](datasets/README.md)
-- [Validation Report](docs/validation.md)
+- [Acquisition and setup](docs/acquisition.md)
+- [Local investigation pipeline](docs/investigation.md)
+- [System architecture](ARCHITECTURE.md)
+- [Technical decisions](DECISIONS.md)
+- [Deployment](docs/deployment.md)
+- [Validation](docs/validation.md)
+- [Synthetic test data](datasets/README.md)
 
 ## Author
 

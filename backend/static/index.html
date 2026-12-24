@@ -65,7 +65,7 @@ dialog{width:min(450px,94vw);color:inherit}dialog::backdrop{background:#040912bf
 #status{margin-top:10px}
 @media(min-width:761px) and (max-width:980px){main{padding:20px 3vw}.grid{grid-template-columns:225px minmax(0,1fr);gap:14px}section,.metric{padding:14px}.metric{gap:10px}.metric svg{width:34px;height:34px;padding:6px}.metric small{letter-spacing:.5px}.metric b{font-size:23px}#list button{padding:10px}nav{gap:17px}#identity,#hash{font-size:12px}}@media(max-width:760px){.grid{grid-template-columns:1fr}#list{max-height:145px}.metric{padding:13px}.metric svg{display:none}#tools{margin-top:12px;padding-top:8px}main{padding:20px 3vw}section{padding:16px}}
 @media(max-width:560px){.stats{gap:6px;margin:15px 0}.metric{padding:10px}.metric small{letter-spacing:0;font-size:10px}.metric b{font-size:22px}nav{gap:14px}.brand{font-size:16px}#health{font-size:10px}#identity,#hash{font-size:12px}.actions{flex-wrap:wrap}}
-</style></head><body>
+#response article{margin:16px 0;padding:14px 18px;border-left:3px solid var(--mint);background:#142336}#response p{margin-top:8px}#response small{margin:10px 0}#checks details{border-bottom:1px solid var(--edge);padding:5px 0}#checks p{margin:10px 0}#checks summary{overflow-wrap:anywhere}</style></head><body>
 <header><div class="brand"><svg viewBox="0 0 32 34" aria-hidden="true"><path d="M16 2 29 7V16Q28 25 16 32Q4 25 3 16V7Z"/><circle cx="15" cy="15" r="6"/><path d="m19 19 5 5M15 12v6m-3-3h6"/></svg><b>DFIR <span>Intelligence Hub</span></b></div><span id="health">Checking API…</span></header>
 <main>
 <div class="row"><div><div class="eyebrow">Forensics workspace</div><h1>Disk Investigation</h1></div>
@@ -85,11 +85,11 @@ dialog{width:min(450px,94vw);color:inherit}dialog::backdrop{background:#040912bf
 <div class="digest"><div class="row"><strong id="integrity"></strong><button id="copy">Copy hash</button></div><p id="hash"></p></div>
 <nav aria-label="Report views">
 <button data-view="overview" aria-pressed="true">Overview</button>
-<button data-view="timeline" aria-pressed="false">Timeline</button>
+<button id="decisionTab" data-view="response" hidden>Response</button><button data-view="timeline" aria-pressed="false">Timeline</button>
 <button data-view="assistant" aria-pressed="false">AI review</button>
 <button data-view="original" aria-pressed="false">JSON</button></nav>
 <div id="overview"><h3 id="inspection"></h3><div id="checks"></div><p id="message"></p></div>
-<div id="timeline" hidden><h3>Filesystem timeline · UTC</h3><small>Metadata timestamps alone do not establish user activity.</small><div id="events"></div></div>
+<div id="response" hidden></div><div id="timeline" hidden><h3 id="timelineTitle"></h3><small id="timelineInfo"></small><div id="events"></div></div>
 <div id="assistant" hidden><button id="generate" class="primary">Generate local summary</button>
 <div id="review" hidden><h3>Analyst review</h3><small>Check the recorded inputs before saving. Decisions cannot be edited here.</small><output id="draft"></output><div id="drafts"></div></div></div>
 <div id="original" hidden><div class="row"><h3>Original JSON report</h3><a id="json">↓ Download JSON</a></div><pre id="raw"></pre></div>
@@ -165,16 +165,35 @@ async function openReport(id){
 }
 function show(r){
  selected=r.evidence.id;
+ history.replaceState(null,'','?report='+selected);
+ const incident=r.kind==="incident"; const windows=r.kind==='windows_ewf';
+ $('timelineTitle').textContent=windows?'Windows events · UTC':'Filesystem timeline · UTC';
+ $('timelineInfo').textContent=windows?'Selected records in chronological order. Expand a source for the recorded details.':'Metadata timestamps alone do not establish user activity.';
  $('empty').hidden=true;$('result').hidden=false;
  $('name').textContent=r.evidence.name;
  $('identity').textContent=r.created_at.slice(0,19).replace('T',' ')+' UTC · '+r.evidence.size.toLocaleString('en-US')+' bytes\n'+selected;
  $('pdf').href='/api/reports/'+selected+'/pdf';
  $('integrity').textContent=r.integrity_verified?'SHA-256 verified after inspection':'Integrity check failed';
  $('integrity').className=r.integrity_verified?'ok':'warn';
+ if(windows) $('integrity').textContent=r.integrity_verified?'Prior verification · MD5 and SHA-1 matched':'Verification pending';
  $('hash').textContent=r.evidence.sha256;
  $('inspection').textContent='Inspection · '+r.analysis.status;
  $('message').textContent=r.analysis.message;
  $('checks').replaceChildren();
+ if(windows){
+  const events=r.analysis.events;
+  const channels=Object.entries(r.analysis.channels);
+  $('inspection').textContent='Windows investigation · NTFS';
+  $('checks').append(node('small',r.evidence.segments+' segments · '+r.analysis.partitions.length+' partitions · '+events.length+' selected events'));
+  for(const [label,value] of channels){
+   const item=node('div',label);item.className='row';
+   item.append(node('strong',value.toLocaleString('en-US')+' records'));$('checks').append(item);
+  }
+  const details=node('details','');
+  details.append(node('summary','Image verification and partitions'),node('p',r.verification));
+  r.analysis.partitions.forEach((part,i)=>details.append(node('small','Partition '+(i+1)+' · sector '+part.start_sector+' · '+part.bytes.toLocaleString('en-US')+' bytes')));
+  $('checks').append(details);
+ }
  for(const o of r.analysis.observations){
   const line=document.createElement('div'),value=document.createElement('strong');
   line.className='row';
@@ -182,6 +201,43 @@ function show(r){
   line.textContent=(labels[o.tool]||'Tool')+' · '+o.tool;
   value.textContent=(o.returncode===0?'Succeeded':'Review required')+' · '+(o.returncode===null?'No exit code':'Exit '+o.returncode);
   value.className=o.returncode===0?'ok':'warn';line.append(value);$('checks').append(line);
+ }
+ $('decisionTab').hidden=!incident;
+ $('response').replaceChildren();
+ if(incident){
+  const a=r.analysis;
+  $('timelineTitle').textContent='Investigation timeline · UTC';
+  $('timelineInfo').textContent='Source references use the artifact ID and record number. The suffix after @ is the parser position.';
+  $('integrity').textContent=r.integrity_verified?'Artifact copies verified · SHA-256':r.image?.verification==='Calculated only'?'Image SHA-256 calculated only · Copies checked':'Verification failed';
+  $('inspection').textContent=a.classification+' · '+a.severity+' priority';
+  $('checks').append(node('p',a.impact),node('p',a.hypothesis));
+  for(const finding of a.findings.slice(0,25)){
+   const card=node('details','');
+   card.append(node('summary',finding.id+' · '+finding.title),
+     node('small','Confidence: '+finding.confidence+' · Priority: '+finding.severity),
+     node('p',finding.references.join(' · ')));
+   if(finding.technique)card.append(node('strong','ATT&CK · '+finding.technique+' · behavioral match only'));
+   $('checks').append(card);
+  }
+  const provenance=node('details','');
+  if(r.zimmerman?.length){
+   const parsers=node('details');
+   parsers.append(node('summary','Zimmerman parser exports'));
+   for(const t of r.zimmerman){
+    const rows=t.exports.reduce((sum,e)=>sum+e.rows,0);
+    parsers.append(node('p',`${t.tool} · ${t.status} · ${t.evidence.length} inputs · ${rows} exported rows`));
+   }
+   $('checks').append(parsers);
+  }
+  provenance.append(node('summary','Acquisition and custody'),node('p',r.verification),node('pre',JSON.stringify(r.custody,null,2)));
+  $('checks').append(provenance,node('p',a.intelligence));
+  $('response').append(node('h3','Response plan'),node('p',a.execution));
+  for(const [priority,action] of a.actions){
+   const row=node('article','');
+   row.append(node('strong',priority),node('p',action));$('response').append(row);
+  }
+  $('response').append(node('h3','Scope and limits'),node('p',a.root_cause));
+  for(const limit of a.limits)$('response').append(node('small',limit));
  }
  switchView('overview');
  $('json').href='/api/reports/'+selected;
@@ -198,20 +254,32 @@ $('upload').onsubmit=async e=>{
   $('upload').reset();$('modal').close();await refresh();
  }catch(err){$('status').textContent=err.message}finally{$('submit').disabled=false}
 };
-refresh().then(()=>{if(rows.length&&!selected)openReport(rows[0].id)}).catch(e=>{$('notice').textContent=e.message});
+refresh().then(()=>{
+ const target=new URLSearchParams(location.search).get('report');
+ if(target&&!rows.some(r=>r.id===target)){$('notice').textContent='Report not found.';return}
+ if(rows.length&&!selected)openReport(target||rows[0].id)
+}).catch(e=>{$('notice').textContent=e.message});
 function node(tag,text){
  const el=document.createElement(tag);el.textContent=text;return el;
 }
 function prepareSummary(report){
  const base='/api/reports/'+report.evidence.id;
  const button=$('generate');
+ const incident=report.kind==="incident"; const windows=report.kind==='windows_ewf';
+ button.textContent=incident?'Prioritize evidence locally':windows?'Prepare evidence summary':'Generate local summary';
+ document.querySelector('[data-view="assistant"]').textContent=windows?'Evidence review':'AI review';
  let revision=0;
  const active=()=>button.onclick===generate;
  $('events').textContent='Loading timestamps…';
  $('drafts').replaceChildren();$('draft').textContent='';$('review').hidden=true;
- button.disabled=!report.integrity_verified||!['completed','partial'].includes(report.analysis.status);
+ button.disabled=(incident&&!report.analysis.findings.length)||!report.integrity_verified||!['completed','partial'].includes(report.analysis.status);
  function displayDraft(d){
   const card=node('article','');
+  if(windows && d.method!=='event_counts' && !d.decision){
+   const old=node('details','');
+   old.append(node('summary','Unverified AI draft · not used in the findings'),node('p',d.draft));
+   card.append(old);return card;
+  }
   card.append(node('strong',d.decision?d.decision.replace('_',' ').toUpperCase():'Pending review'),
    node('small',d.model+' · '+d.generated_at.slice(0,19).replace('T',' ')+' UTC · '+d.draft_id.slice(0,8)),
    node('p',d.draft));
@@ -248,8 +316,8 @@ function prepareSummary(report){
   if(!data.events.length)$('events').textContent='No supported UTC timestamps recorded.';
   for(const event of data.events){
    const item=node('div',''),source=node('details','');
-   source.append(node('summary','fsstat · line '+event.line),node('small',event.source),node('pre',event.raw));
-   item.append(node('strong',event.label),node('small',event.timestamp.slice(0,19).replace('T',' ')+' UTC'),source);
+   source.append(node('summary',event.reference||'fsstat · line '+event.line),node('small',event.source),node('pre',event.raw));
+   item.append(node('strong',event.label),node('small',event.timestamp.slice(0,event.reference?23:19).replace('T',' ')+' UTC'),source);
    $('events').append(item);
   }
   $('drafts').replaceChildren(...data.drafts.map(displayDraft));
@@ -266,4 +334,139 @@ function prepareSummary(report){
  button.onclick=generate;
  loadContext().catch(err=>{if(active())$('events').textContent=err.message});
 }
-</script></body></html>
+</script><style>
+#intake{width:min(780px,96vw);max-height:93dvh;padding:0;overflow:auto}
+#intake .bar{position:sticky;top:0;padding:17px 24px;background:#111c2b;z-index:1;border-bottom:1px solid var(--edge)}
+#intake h2{margin:4px 0;font-size:22px}
+#intake form,#monitor{padding:20px 24px}
+#intake .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#intake label{display:block;font-size:13px;color:#c2d1e3}
+#intake input:not([type=checkbox]),#intake select{display:block;width:100%;margin-top:6px;border:1px solid #33475e;border-radius:8px;background:var(--bg);color:#fff;padding:11px;font:inherit}
+#intake input[type=checkbox]{width:auto;accent-color:var(--mint);margin-right:7px}
+#intake .modes{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:16px 0}
+#intake .modes button{padding:14px;text-align:left;line-height:1.6}
+#intake .modes button[aria-pressed=true]{border-color:var(--mint);background:#123338;color:var(--mint)}
+#intake small{display:block;color:var(--muted);font-size:12px;letter-spacing:normal;text-transform:none}
+#intake p,#intake pre{overflow-wrap:anywhere;font-size:13px;line-height:1.55}
+#intake pre{white-space:pre-wrap;background:#091320;max-height:220px;overflow:auto;padding:14px;border-radius:9px}
+#intake progress{accent-color:var(--mint);width:100%;height:12px}
+#intake .foot{margin-top:17px;gap:14px}
+#intake .muted{color:var(--muted)}
+#sourceInfo,#collectorMsg{color:var(--blue)}
+#intake a{color:var(--mint)}
+#intake [hidden]{display:none!important}
+@media(max-width:570px){#intake .grid2,#intake .modes{grid-template-columns:1fr}#intake .modes small{display:none}}
+</style>
+<dialog id="intake" aria-labelledby="acTitle">
+<div class="row bar"><div><div class="eyebrow">Evidence intake / local collector</div><h2 id="acTitle">New investigation</h2></div><button id="exitAc" aria-label="Close acquisition">×</button></div>
+<form id="caseForm">
+<div class="grid2">
+<label>Case name<input name="name" required maxlength="90" placeholder="Workstation investigation"></label>
+<label>Case ID<input name="case_id" pattern="[a-zA-Z0-9_\-]{1,50}" placeholder="Generated automatically"></label>
+<label>Investigator<input name="investigator" required maxlength="70" autocomplete="off"></label>
+<label>Investigation date<input name="date" type="date" required></label>
+</div>
+<label style="margin-top:12px">Description<input name="description" maxlength="500" placeholder="Scope and authorization reference"></label>
+<div class="modes">
+<button type="button" data-mode="image" aria-pressed="true">01　Disk image<small>E01 · RAW · IMG · DD</small></button>
+<button type="button" data-mode="live">02　Live system<small>Authorized local host</small></button>
+<button type="button" data-mode="physical">03　Physical disk<small>Read-only source → RAW</small></button>
+</div>
+<label id="sourceLabel">Evidence source</label><select name="source" id="acSource" aria-labelledby="sourceLabel" required></select>
+<button type="button" id="nativeBrowse" style="margin-top:10px">Browse this computer…</button><p id="sourceInfo"></p>
+<label id="refBlock">Reference SHA-256 · optional<input name="reference" pattern="[A-Fa-f0-9]{64}" placeholder="Logical image digest, not the first segment hash"><small>Without a reference, the image digest is calculated only. AI ranking stays off.</small></label>
+<div id="categoryList" class="grid2"></div>
+<label id="confirmDisk" hidden>Type the exact device confirmation shown above<input name="confirmation" autocomplete="off"></label>
+<p class="muted">SHA-256 read-back · Custody record · Artifact extraction · Automatic investigation</p>
+<label><input type="checkbox" name="authorized" required>I am authorized to acquire this evidence on the selected system.</label>
+<p id="collectorMsg" role="status"></p>
+<div class="row foot"><button id="quick" type="button">Quick RAW inspection</button><button id="beginAc" class="primary" disabled>Start acquisition</button></div>
+</form>
+<div id="monitor" hidden>
+<div class="row"><strong id="phase"></strong><span id="percent"></span></div>
+<progress id="acProgress" max="100"></progress>
+<p id="acOperation" role="status"></p><p id="acStats"></p><div id="acVolumes"></div>
+<pre id="acLogs"></pre><details id="warnBox"><summary>Warnings</summary><pre id="acWarnings"></pre></details>
+<div class="row foot"><button id="again" hidden>New case</button><a id="goReport" hidden>Open investigation →</a></div>
+</div></dialog>
+<script>
+(()=>{
+ const el=id=>document.getElementById(id), form=el('caseForm'), dialog=el('intake'), select=el('acSource');
+ let mode='image', data, timer;
+ const msg=t=>el('collectorMsg').textContent=t;
+ async function api(path,body){
+  let r;
+  try{r=await fetch('http://127.0.0.1:8765/'+path,{headers:{'X-DFIR':'dashboard','Content-Type':'application/json'},
+   method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(path==="browse"?120000:20000)})}
+  catch{throw Error('Collector unavailable. Open the dashboard at 127.0.0.1:8000 and start the local collector.')}
+  const obj=await r.json();if(!r.ok)throw Error(typeof obj.detail==='string'?obj.detail:JSON.stringify(obj.detail));return obj
+ }
+ function selected(){
+  const x=select.selectedOptions[0];
+  el('sourceInfo').textContent=x?.dataset.note||'No compatible source available.';
+  el('beginAc').disabled=!select.value;
+  form.elements.confirmation.value='';form.elements.authorized.checked=false
+ }
+ function configure(m){
+  mode=m;el('nativeBrowse').hidden=m!=='image';
+  document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+  el('refBlock').hidden=form.elements.reference.disabled=m!=='image';
+  el('confirmDisk').hidden=form.elements.confirmation.disabled=m!=='physical';
+  form.elements.confirmation.required=m==='physical';
+  select.replaceChildren();el('categoryList').replaceChildren();selected();
+  if(!data)return;
+  function opt(value,label,note){const o=new Option(label,value);o.dataset.note=note;select.add(o)}
+  if(m==='image'){
+   opt('','Browse images in '+data.root,'Select an image. Only the first EWF segment is listed.');
+   for(const x of data.images)opt(x.error?'':x.name,x.name+' · '+(x.format||'Unavailable'),x.error||x.path+' · '+x.size.toLocaleString()+' bytes on disk')
+  }else if(m==='live'){
+   opt(data.categories.length?data.host:'',data.host,'Collection changes volatile state. Only this machine can be selected. '+(data.liveNote||''));
+   for(const name of data.categories){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.name='categories';c.value=name;l.append(c,name);el('categoryList').append(l)}
+  }else{
+   opt('','Select a protected offline source',data.diskNote||'No supported disks');
+   for(const x of data.disks)opt(x.id,x.model+' · '+x.id+' · '+x.size.toLocaleString()+' bytes',x.note+' Type: '+x.confirm)
+  }
+  selected()
+ }
+ el('nativeBrowse').onclick=async()=>{
+  msg('Choose a file in the local desktop window…');
+  try{
+   const x=await api('browse',{});msg('');
+   if(x){const o=new Option(x.filename+' · '+x.format,x.name);o.dataset.note=x.path+' · '+x.size.toLocaleString()+' bytes on disk';select.add(o);select.value=x.name;selected()}
+  }catch(e){msg(e.message)}
+ };
+ select.onchange=selected;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>configure(b.dataset.mode));
+ async function fresh(){
+  clearTimeout(timer);form.reset();form.elements.date.value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  form.hidden=false;el('monitor').hidden=true;data=null;configure('image');msg('Connecting to local collector…');
+  try{data=await api('sources');configure(mode);msg('')}catch(e){msg(e.message)}
+ }
+ async function poll(key){
+  clearTimeout(timer);form.hidden=true;el('monitor').hidden=false;
+  el('again').hidden=true;el('goReport').hidden=true;
+  try{
+   const s=await api('jobs/'+key);
+   el('phase').textContent=s.phase+' · '+s.case_id;el('percent').textContent=s.progress+'%';el('acProgress').value=s.progress;
+   el('acOperation').textContent=s.error||s.operation;
+   el('acStats').textContent=s.count+' artifacts · Integrity: '+s.integrity+(s.review?' · AI: '+s.review:'');
+   el('acVolumes').textContent=s.partitions.map(p=>'V'+p.index+' / '+p.filesystem+' / '+p.extracted+' items').join('    ');
+   el('acLogs').textContent=s.logs.slice(-12).join('\n');el('warnBox').hidden=!s.warnings.length;
+   el('acWarnings').textContent=s.warnings.join('\n');el('again').hidden=!s.done;el('goReport').hidden=!s.report;
+   if(s.report)el('goReport').href='/?report='+s.report;
+   if(!s.done)timer=setTimeout(()=>poll(key),1500);else localStorage.removeItem('acJob')
+  }catch(e){el('acOperation').textContent=e.message;el('again').hidden=false}
+ }
+ form.onsubmit=async e=>{
+  e.preventDefault();el('beginAc').disabled=true;
+  const d=new FormData(form), payload={...Object.fromEntries(d),mode,authorized:d.has('authorized'),categories:d.getAll('categories')};
+  try{const r=await api('jobs',payload);localStorage.setItem('acJob',r.key);poll(r.key)}
+  catch(err){msg(err.message);el('beginAc').disabled=false}
+ };
+ el('newCase').onclick=()=>{dialog.showModal();const key=localStorage.getItem('acJob');key?poll(key):fresh()};
+ el('again').onclick=()=>{localStorage.removeItem('acJob');fresh()};
+ el('quick').onclick=()=>{dialog.close();el('modal').showModal()};
+ el('exitAc').onclick=()=>dialog.close();dialog.onclose=()=>clearTimeout(timer)
+})();
+</script>
+</body></html>

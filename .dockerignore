@@ -17,3 +17,12 @@ __pycache__
 *.raw
 *.img
 *.dd
+
+# Local forensic evidence and case artifacts
+*.[Ee][0-9][0-9]
+*.[Ee]01.txt
+*.evtx
+*.pcap*
+*.sqlite3*
+manifest.json
+normalized.json
